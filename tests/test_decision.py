@@ -23,7 +23,7 @@ def known_ratios(values, until=DAY):
 
 @pytest.fixture(scope="module")
 def forecasts_and_ratios():
-    forecasts = decision.honest_forecasts()
+    forecasts = decision.load_forecasts()  # saved honest forecasts (ADR 0012)
     return forecasts, decision.forecast_ratios(forecasts)
 
 
@@ -117,10 +117,20 @@ def test_the_by_eye_simulation_reproduces_the_sample_data():
 # --- 6. The coverage was chosen on the training period, not on the test year ------------
 
 
-def test_chosen_coverage_is_the_cheapest_on_the_training_period(forecasts_and_ratios):
+@pytest.mark.parametrize("mode", decision.MODES)
+def test_chosen_coverage_is_the_cheapest_on_the_training_period(forecasts_and_ratios, mode):
+    # ADR 0011: the same rule in both modes, each with its own leftover cost
     forecasts, ratios = forecasts_and_ratios
-    costs = decision.coverage_costs(
-        forecasts, ratios, decision.CHECK_COVERAGES, decision.CHECK_START, decision.CHECK_END
+    assert decision.choose_coverage(forecasts, ratios, decision.mode_costs(mode)) == (
+        decision.COVERAGE
     )
-    assert costs["total_cost_eur"].idxmin() == decision.COVERAGE
     assert decision.CHECK_END < data.TEST_START
+
+
+# --- The saved forecasts are up to date (ADR 0012) --------------------------------------
+
+
+def test_saved_forecasts_match_the_model():
+    saved = decision.load_forecasts()
+    fresh = decision.honest_forecasts()
+    pd.testing.assert_series_equal(saved, fresh.rename_axis("date"), atol=1e-5, check_freq=False)

@@ -87,10 +87,13 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
 - [x] **M4 – Modello**: 2-3 alternative, confronto con la baseline (ADR)
 - [x] **M5 – Decisione**: da domanda prevista a panetti da preparare (previsione × quantile
       degli errori veri; copertura 99,5% scelta in cucina simulata, ADR 0010)
-- [ ] **M6 – Valutazione**: un anno simulato, euro persi + recuperati contro "a occhio"
-      (modalità secondo l'uso dell'avanzo: fa pane → B, 99,5%; lo butta → A, formula a
-      costo pieno ≈ 95,7%)
-- [ ] **M7 – Dashboard e pubblicazione**: Streamlit, README, demo online, post
+- [x] **M6 – Valutazione**: un anno in euro contro "a occhio", mese per mese; due modalità
+      secondo l'uso dell'avanzo (pane: mezzo costo; buttato: costo pieno + lavoro e
+      smaltimento opzionali), copertura scelta in simulazione per entrambe (ADR 0011);
+      curva della copertura per il cursore; previsioni salvate in CSV (ADR 0012)
+- [ ] **M7 – Dashboard e pubblicazione**: Streamlit (previsione di domani, panetti da fare,
+      frigo per età e in scadenza, modalità pane/buttato, cursore "giorni senza impasto
+      accettati in un anno"), README, demo online, post
 
 ## Note per Claude
 
