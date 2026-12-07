@@ -48,7 +48,13 @@ TAKEAWAY_SHARE = 0.075
 
 RAIN_MM = 2.0  # a day with at least 2 mm of rain counts as rainy
 RAIN = (0.70, 1.25)
-BIG_MATCH = (0.70, 1.25)
+BIG_MATCH = (0.70, 1.25)  # only evening matches (kick-off from 20:00): an 18:00 one moves little
+EVENING_KICKOFF = "20:00"
+# Very cold evening (minimum temperature <= 2 °C, ~10 days a year in Rome): fewer
+# customers on both channels, more so on working days (owner: -10/20%)
+COLD_MIN_C = 2.0
+COLD_WEEKDAY = 0.80  # Monday-Friday
+COLD_WEEKEND = 0.90  # Saturday-Sunday
 BRIDGE_DAY = (0.75, 0.75)  # "ponte"
 CITY_EVENT = (0.75, 0.75)  # demonstrations, events that block the centre
 
@@ -60,6 +66,9 @@ SPECIAL_DAYS = {
 }
 
 BIG_MATCHES_PER_YEAR = 25  # derbies, top Serie A games, Champions League, national team
+# Kick-off times: weekend Serie A slots (time, probability); midweek Champions League 21:00
+WEEKEND_KICKOFFS = (("15:00", 0.2), ("18:00", 0.3), ("20:45", 0.5))
+MIDWEEK_KICKOFF = "21:00"
 CITY_EVENTS_PER_YEAR = (2, 3)  # really blocking ones
 
 # --- Dough (the prepared item, ADR 0002) -------------------------------------------------
@@ -112,19 +121,24 @@ def bridge_days(dates: pd.DatetimeIndex, holiday_dates: set) -> set:
     return bridges
 
 
-def big_match_days(dates: pd.DatetimeIndex, rng: np.random.Generator) -> set:
+def big_match_days(dates: pd.DatetimeIndex, rng: np.random.Generator) -> dict:
     """~25 big matches a year: football season (Sep-May), mostly weekends,
-    some Tuesday/Wednesday evenings (Champions League)."""
+    some Tuesday/Wednesday evenings (Champions League). Returns date -> kick-off time."""
     in_season = dates[~dates.month.isin([6, 7, 8])]
     weekend = in_season[in_season.day_of_week.isin([5, 6])]
     midweek = in_season[in_season.day_of_week.isin([1, 2])]
     years = len(dates) / 365.25
     n_weekend = round(BIG_MATCHES_PER_YEAR * 0.7 * years)
     n_midweek = round(BIG_MATCHES_PER_YEAR * 0.3 * years)
-    chosen = list(rng.choice(weekend, n_weekend, replace=False)) + list(
-        rng.choice(midweek, n_midweek, replace=False)
-    )
-    return {pd.Timestamp(d).date() for d in chosen}
+    weekend_days = rng.choice(weekend, n_weekend, replace=False)
+    midweek_days = rng.choice(midweek, n_midweek, replace=False)
+    times, weights = zip(*WEEKEND_KICKOFFS, strict=True)
+    weekend_times = rng.choice(times, n_weekend, p=weights)
+    matches = {
+        pd.Timestamp(d).date(): str(t) for d, t in zip(weekend_days, weekend_times, strict=True)
+    }
+    matches.update({pd.Timestamp(d).date(): MIDWEEK_KICKOFF for d in midweek_days})
+    return matches
 
 
 def city_event_days(dates: pd.DatetimeIndex, rng: np.random.Generator) -> set:
@@ -151,13 +165,17 @@ def build_calendar(seed: int = SEED, weather_csv: Path = WEATHER_CSV) -> pd.Data
     calendar["is_holiday"] = calendar["holiday_name"].notna()
     calendar["is_bridge_day"] = calendar["date"].isin(bridges)
     calendar["big_match"] = calendar["date"].isin(matches)
+    calendar["match_kickoff"] = calendar["date"].map(matches)
+    calendar["evening_match"] = calendar["match_kickoff"].fillna("") >= EVENING_KICKOFF
     calendar["city_event"] = calendar["date"].isin(events)
     calendar["special_day_factor"] = [
         SPECIAL_DAYS.get((d.month, d.day), 1.0) for d in calendar["date"]
     ]
     calendar["precipitation_mm"] = weather.loc[dates, "precipitation_mm"].to_numpy()
     calendar["temp_max_c"] = weather.loc[dates, "temp_max_c"].to_numpy()
+    calendar["temp_min_c"] = weather.loc[dates, "temp_min_c"].to_numpy()
     calendar["is_rainy"] = calendar["precipitation_mm"] >= RAIN_MM
+    calendar["is_very_cold"] = calendar["temp_min_c"] <= COLD_MIN_C
     return calendar
 
 
@@ -178,13 +196,17 @@ def expected_demand(day: pd.Timestamp, row, calibration: float = 1.0) -> tuple[f
     takeaway = base * TAKEAWAY_SHARE
     for active, (f_dine, f_take) in [
         (row.is_rainy, RAIN),
-        (row.big_match, BIG_MATCH),
+        (row.evening_match, BIG_MATCH),
         (row.is_bridge_day, BRIDGE_DAY),
         (row.city_event, CITY_EVENT),
     ]:
         if active:
             dine_in *= f_dine
             takeaway *= f_take
+    if row.is_very_cold:
+        cold = COLD_WEEKDAY if day.weekday() < 5 else COLD_WEEKEND
+        dine_in *= cold
+        takeaway *= cold
     return dine_in * row.special_day_factor, takeaway * row.special_day_factor
 
 

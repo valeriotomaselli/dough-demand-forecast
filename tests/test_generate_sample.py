@@ -26,8 +26,8 @@ def calendar(data):
 
 def normal_row(**changes):
     row = dict(
-        is_rainy=False, big_match=False, is_bridge_day=False, city_event=False,
-        special_day_factor=1.0,
+        is_rainy=False, evening_match=False, is_bridge_day=False, city_event=False,
+        is_very_cold=False, special_day_factor=1.0,
     )  # fmt: skip
     return SimpleNamespace(**{**row, **changes})
 
@@ -57,7 +57,7 @@ def test_three_years_of_days(calendar):
     ("driver", "dine_in_factor", "takeaway_factor"),
     [
         ("is_rainy", 0.70, 1.25),
-        ("big_match", 0.70, 1.25),
+        ("evening_match", 0.70, 1.25),
         ("is_bridge_day", 0.75, 0.75),
         ("city_event", 0.75, 0.75),
     ],
@@ -67,6 +67,34 @@ def test_driver_factors(driver, dine_in_factor, takeaway_factor):
     dine, take = gs.expected_demand(A_TUESDAY, normal_row(**{driver: True}))
     assert dine / dine_normal == pytest.approx(dine_in_factor)
     assert take / take_normal == pytest.approx(takeaway_factor)
+
+
+@pytest.mark.parametrize(
+    ("day", "factor"),
+    [
+        (pd.Timestamp("2026-01-13"), 0.80),  # Tuesday: working day, -20%
+        (pd.Timestamp("2026-01-17"), 0.90),  # Saturday: -10%
+    ],
+)
+def test_very_cold_evenings(day, factor):
+    dine_normal, take_normal = gs.expected_demand(day, normal_row())
+    dine, take = gs.expected_demand(day, normal_row(is_very_cold=True))
+    assert dine / dine_normal == pytest.approx(factor)
+    assert take / take_normal == pytest.approx(factor)
+
+
+def test_an_afternoon_match_changes_nothing(calendar):
+    # owner: an 18:00 match moves almost nothing, only evening matches count
+    early = calendar[calendar["match_kickoff"].isin(["15:00", "18:00"])]
+    late = calendar[calendar["match_kickoff"].isin(["20:45", "21:00"])]
+    assert len(early) > 0 and len(late) > 0
+    assert not early["evening_match"].any()
+    assert late["evening_match"].all()
+
+
+def test_about_ten_very_cold_days_a_year(calendar):
+    assert 5 <= calendar["is_very_cold"].sum() / 3 <= 15
+    assert not calendar.loc[calendar["date"].dt.month.isin([6, 7, 8]), "is_very_cold"].any()
 
 
 def test_takeaway_share_on_a_normal_day():
@@ -135,7 +163,12 @@ def test_last_year_matches_restaurant_food_cost(data):
 def test_rain_lowers_dine_in_and_raises_takeaway_in_the_data(data, calendar):
     demand = data["daily_demand"].assign(date=lambda df: pd.to_datetime(df["date"]))
     demand = demand.merge(calendar, on="date")
-    normal = ~(demand["big_match"] | demand["is_bridge_day"] | demand["city_event"])
+    normal = ~(
+        demand["evening_match"]
+        | demand["is_bridge_day"]
+        | demand["city_event"]
+        | demand["is_very_cold"]
+    )
     normal &= demand["special_day_factor"] == 1.0
     demand = demand[normal].copy()
     # remove weekday, month and growth: demand relative to the base of that day
@@ -188,11 +221,13 @@ def test_every_dough_ball_is_used_or_salvaged(data):
     assert 0 <= remaining <= 200  # what is left in the fridge on the last evening
 
 
-def test_by_eye_rarely_runs_out_mostly_on_saturdays(data):
+def test_by_eye_rarely_runs_out_mostly_at_weekends(data):
     log = data["dough_log"].assign(weekday=lambda df: pd.to_datetime(df["date"]).dt.day_of_week)
-    rate = log.groupby("weekday")["sold_out"].mean()
-    assert rate.idxmax() == 5  # Saturday
-    assert 2 <= log["sold_out"].sum() / 3 <= 20  # the +20 buffer makes sold-outs rare
+    sold_out = log[log["sold_out"]]
+    # with ~30 sold-out days in 3 years, "which weekday is first" is chance:
+    # the domain rule is that they happen at weekends (Friday-Sunday)
+    assert sold_out["weekday"].isin([4, 5, 6]).mean() >= 0.7
+    assert 2 <= len(sold_out) / 3 <= 20  # the +20 buffer makes sold-outs rare
 
 
 def test_by_eye_salvages_a_small_share_of_the_dough(data):
