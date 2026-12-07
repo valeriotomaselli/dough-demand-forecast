@@ -309,12 +309,16 @@ def simulate_dough(
         sales.append({"date": day, "channel": "takeaway", "pizzas_sold": sold_take})
         sold_history.append(served)
         # 3. evening: make tomorrow's dough, net of the good dough left for tomorrow
+        left_for_tomorrow = sum(
+            left for made, left in batches if (i + lead_days) - made <= max_age_days
+        )
+        # good tomorrow, but on its last usable day: what is left becomes staff bread after
+        expiring_tomorrow = sum(
+            left for made, left in batches if (i + lead_days) - made == max_age_days
+        )
         if i + lead_days < len(dates):
             tomorrow = pd.Timestamp(dates[i + lead_days])
             target = policy(tomorrow, sold_history)
-            left_for_tomorrow = sum(
-                left for made, left in batches if (i + lead_days) - made <= max_age_days
-            )
             made = max(target - left_for_tomorrow, 0)
             batches.append([i, made])
         else:
@@ -327,6 +331,8 @@ def simulate_dough(
                 "used": served,
                 "sold_out": sold_out,
                 "salvaged": salvaged,
+                "good_left_for_next_day": left_for_tomorrow,
+                "expiring_next_day": expiring_tomorrow,
                 "made_for_next_day": made,
             }
         )
