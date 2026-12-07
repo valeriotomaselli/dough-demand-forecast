@@ -65,13 +65,17 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
   sono più basse della domanda vera.
 
 **Metodo attuale "a occhio" (da battere)**
-- Panetti da fare = **media dei picchi massimi delle ultime 2-3 settimane**.
+- Panetti da fare = **media dei picchi massimi delle ultime 2-3 settimane** (il giorno più
+  pieno di ognuna delle ultime 3 settimane, poi la media), meno i panetti buoni avanzati.
+- Nei giorni di esaurito il pizzaiolo ricorda il giorno come +15% (ipotesi, ADR 0005).
+- Risultato sui dati di esempio: ~34 giorni l'anno senza impasto (soprattutto sabato),
+  ~2.500 panetti l'anno a pane/focaccia: ~340 € + ~1.270 € di margine perso.
 
 ## Milestone (spunta quando completata)
 
-- [ ] **M1 – Setup**: uv, struttura, ruff, pytest, CI con azioni fissate per SHA,
+- [x] **M1 – Setup**: uv, struttura, ruff, pytest, CI con azioni fissate per SHA,
       Dependabot con cooldown, `main` protetto, repo GitHub pubblico
-- [ ] **M2 – Dati**: 3 anni (dic 2023 – nov 2026) sintetici ma coerenti: domanda per canale,
+- [x] **M2 – Dati**: 3 anni (dic 2023 – nov 2026) sintetici ma coerenti: domanda per canale,
       vendite censurate, storico "a occhio", calendario (meteo reale, festività, ponti,
       partite ed eventi sintetici)
 - [ ] **M3 – Baseline**: previsioni semplici da battere (stesso giorno settimana scorsa,
