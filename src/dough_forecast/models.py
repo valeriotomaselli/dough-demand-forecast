@@ -84,6 +84,8 @@ class MonthlyRefitForecaster:
         self.sold_out = data.sold_out_days()
         self.models: dict = {}
         self.fitted_month: tuple | None = None
+        # every forecast made, per channel and day (the dashboard shows the takeaway part)
+        self.channel_forecasts: dict[str, dict[pd.Timestamp, float]] = {c: {} for c in CHANNELS}
 
     def _features_with_lags(self, channel: str, known_until: pd.Timestamp) -> pd.DataFrame:
         features = self.features
@@ -110,7 +112,9 @@ class MonthlyRefitForecaster:
         total = 0.0
         for channel in CHANNELS:
             row = self._features_with_lags(channel, known_until).loc[[day]]
-            total += float(np.asarray(self.models[channel].predict(row))[0])
+            forecast = float(np.asarray(self.models[channel].predict(row))[0])
+            self.channel_forecasts[channel][day] = forecast
+            total += forecast
         return total
 
 

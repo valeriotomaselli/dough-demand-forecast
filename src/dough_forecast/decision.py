@@ -10,7 +10,10 @@ salvaged ball) gives 97.8%, but it treats every extra ball as lost, while dough 
 tomorrow is used the day after (48 h): covering more is cheaper than it says.
 
 Two modes (ADR 0011), by what happens to leftover dough: "bread" (staff bread, half its
-cost is lost) or "bin" (thrown away: full cost, plus optional work and disposal).
+cost is lost) or "bin" (thrown away: full cost, plus optional work and disposal). Two
+timings (ADR 0013): dough made after the service (the fridge is counted) or before it
+(the fridge is estimated, counting tonight as busy as the quantile says). The coverage
+is chosen for each.
 
 Run it with::
 
@@ -75,8 +78,16 @@ def critical_ratio(cost_short: float = COST_SHORT, cost_over: float = COST_OVER)
 
 NEWSVENDOR_COVERAGE = critical_ratio()  # ≈ 0.978, one-day formula: too low here
 # Chosen by the kitchen simulation on the training period (Jan-Nov 2025), ADR 0010-0011:
-# the cheapest coverage in both modes
+# the cheapest coverage in both modes, dough made after the service
 COVERAGE = 0.995
+# The same choice for each mode and timing (ADR 0013): a test checks each one
+CHOSEN_COVERAGE = {
+    ("bread", "after"): COVERAGE,
+    ("bin", "after"): COVERAGE,
+    # before the service tonight is a forecast too: a lower coverage on both nights
+    ("bread", "before"): round(NEWSVENDOR_COVERAGE, 4),
+    ("bin", "before"): round(NEWSVENDOR_COVERAGE, 4),
+}
 
 
 def dough_to_make(target: int, good_left: int) -> int:
@@ -85,12 +96,20 @@ def dough_to_make(target: int, good_left: int) -> int:
 
 
 def target_for(
-    day: pd.Timestamp, forecast: float, ratios: pd.Series, coverage: float = COVERAGE
+    day: pd.Timestamp,
+    forecast: float,
+    ratios: pd.Series,
+    coverage: float = COVERAGE,
+    known_before: pd.Timestamp | None = None,
 ) -> int:
     """Good dough wanted for `day`: forecast × the `coverage` quantile of the ratios
-    (sales / forecast) known the evening before, in the last ERROR_WINDOW_DAYS days."""
+    (sales / forecast) known when deciding, in the last ERROR_WINDOW_DAYS days.
+
+    Deciding the evening before, every day before `day` is known; deciding before
+    today's service, only the days before today: pass `known_before=today`."""
+    known_before = day if known_before is None else known_before
     window_start = day - pd.Timedelta(days=ERROR_WINDOW_DAYS)
-    known = ratios[(ratios.index < day) & (ratios.index >= window_start)]
+    known = ratios[(ratios.index < known_before) & (ratios.index >= window_start)]
     if len(known) < MIN_ERRORS:
         raise ValueError(f"only {len(known)} known errors before {day.date()}")
     return gs._ceil(forecast * float(np.quantile(known, coverage)))
@@ -112,17 +131,30 @@ def honest_forecasts(
 FORECASTS_CSV = data.SAMPLE_DIR / "forecasts.csv"
 
 
+def honest_forecast_table() -> pd.DataFrame:
+    """The honest forecasts with their takeaway part (for "about N takeaway")."""
+    from dough_forecast import models  # imported here: fitting models is slower
+
+    forecaster = models.poisson_forecaster()
+    forecasts = honest_forecasts(forecaster)
+    takeaway = pd.Series(forecaster.channel_forecasts["takeaway"]).reindex(forecasts.index)
+    return pd.DataFrame({"forecast": forecasts, "takeaway": takeaway}).rename_axis("date")
+
+
 def write_forecasts(path=FORECASTS_CSV) -> pd.Series:
     """Save the honest forecasts (ADR 0012): the dashboard reads them instead of
     fitting models, and the kitchen is simulated on the fly."""
-    forecasts = honest_forecasts()
-    forecasts.rename_axis("date").round(6).to_csv(path, lineterminator="\n")
-    return forecasts
+    table = honest_forecast_table()
+    table.round(6).to_csv(path, lineterminator="\n")
+    return table["forecast"]
+
+
+def load_forecast_table(path=FORECASTS_CSV) -> pd.DataFrame:
+    return pd.read_csv(path, parse_dates=["date"], index_col="date")
 
 
 def load_forecasts(path=FORECASTS_CSV) -> pd.Series:
-    frame = pd.read_csv(path, parse_dates=["date"], index_col="date")
-    return frame["forecast"]
+    return load_forecast_table(path)["forecast"]
 
 
 def forecast_ratios(forecasts: pd.Series) -> pd.Series:
@@ -133,36 +165,93 @@ def forecast_ratios(forecasts: pd.Series) -> pd.Series:
     return (sales / forecasts)[~sold_out].dropna()
 
 
+def by_eye_policy(timing: str = "after") -> gs.Policy:
+    """The owner's rule for the chosen timing (ADR 0013)."""
+    return gs.by_eye_policy if timing == "after" else gs.by_eye_policy_before
+
+
 def forecast_policy(
     forecasts: pd.Series,
     ratios: pd.Series,
     coverage: float = COVERAGE,
     start: pd.Timestamp = data.TEST_START,
+    timing: str = "after",
 ) -> gs.Policy:
     """The M5 rule from `start`; before it, the chef keeps the "by eye" rule
-    (the simulation needs a fridge already running)."""
+    (the simulation needs a fridge already running). Before the service (ADR 0013),
+    today's error is not known yet."""
+    by_eye = by_eye_policy(timing)
 
     def policy(tomorrow: pd.Timestamp, sold_history: list[int]) -> int:
         if tomorrow < start:
-            return gs.by_eye_policy(tomorrow, sold_history)
-        return target_for(tomorrow, forecasts[tomorrow], ratios, coverage)
+            return by_eye(tomorrow, sold_history)
+        known_before = tomorrow - pd.Timedelta(days=1) if timing == "before" else None
+        return target_for(tomorrow, forecasts[tomorrow], ratios, coverage, known_before)
 
     return policy
+
+
+def tonight_for(
+    today: pd.Timestamp, forecasts: pd.Series, ratios: pd.Series, coverage: float = COVERAGE
+) -> int:
+    """Pizzas counted for tonight when the dough is made before the service (ADR 0013):
+    a busy night, the same quantile as tomorrow's target, with the errors known before
+    today. Counting the plain forecast leaves tomorrow short whenever tonight is busy."""
+    return target_for(today, forecasts[today], ratios, coverage, known_before=today)
+
+
+def forecast_tonight(
+    forecasts: pd.Series,
+    ratios: pd.Series,
+    coverage: float = COVERAGE,
+    start: pd.Timestamp = data.TEST_START,
+) -> gs.Estimate:
+    """Tonight's estimate for dough made before the service: `tonight_for` from
+    `start`, the chef's habit before it."""
+
+    def tonight(today: pd.Timestamp, sold_history: list[int]) -> float:
+        if today < start:
+            return gs.by_eye_tonight(today, sold_history)
+        return tonight_for(today, forecasts, ratios, coverage)
+
+    return tonight
 
 
 # --- Evaluation in the kitchen ------------------------------------------------------------
 
 
-def simulate(policy: gs.Policy) -> pd.DataFrame:
+def simulate(
+    policy: gs.Policy, timing: str = "after", tonight: gs.Estimate | None = None
+) -> pd.DataFrame:
     """The M2 kitchen on the same true demand, with another dough rule. Returns the
     daily dough log (available, used, sold_out, salvaged, good_left_for_next_day,
-    expiring_next_day, made_for_next_day, demand)."""
+    expiring_next_day, assumed_left_for_next_day, target_for_next_day,
+    made_for_next_day, demand)."""
     calendar = data.load_calendar().reset_index()
     demand = pd.read_csv(data.SAMPLE_DIR / "daily_demand.csv", parse_dates=["date"])
-    log, _ = gs.simulate_dough(calendar, demand, policy=policy)
+    log, _ = gs.simulate_dough(calendar, demand, policy=policy, timing=timing, tonight=tonight)
     log = log.set_index("date")
     log["demand"] = data.daily_demand().reindex(log.index)
     return log
+
+
+def simulate_rule(
+    forecasts: pd.Series,
+    ratios: pd.Series,
+    coverage: float = COVERAGE,
+    timing: str = "after",
+    start: pd.Timestamp = data.TEST_START,
+) -> pd.DataFrame:
+    """The kitchen with the M5 rule from `start`, dough made at `timing`."""
+    policy = forecast_policy(forecasts, ratios, coverage, start, timing)
+    tonight = forecast_tonight(forecasts, ratios, coverage, start) if timing == "before" else None
+    return simulate(policy, timing, tonight)
+
+
+def simulate_by_eye(timing: str = "after") -> pd.DataFrame:
+    """The kitchen with the owner's rule, dough made at `timing`."""
+    tonight = gs.by_eye_tonight if timing == "before" else None
+    return simulate(by_eye_policy(timing), timing, tonight)
 
 
 def kitchen_costs(
@@ -193,11 +282,12 @@ def coverage_costs(
     start: pd.Timestamp,
     end: pd.Timestamp,
     costs: Costs = BREAD,
+    timing: str = "after",
 ) -> pd.DataFrame:
     """Kitchen costs in [start, end] for each coverage (ADR 0010: how COVERAGE was chosen)."""
     rows = {}
     for coverage in coverages:
-        log = simulate(forecast_policy(forecasts, ratios, coverage, start))
+        log = simulate_rule(forecasts, ratios, coverage, timing, start)
         rows[round(coverage, 4)] = kitchen_costs(log, start, end, costs)
     return pd.DataFrame(rows).T.rename_axis("coverage")
 
@@ -208,22 +298,51 @@ CHECK_END = data.TEST_START - pd.Timedelta(days=1)
 CHECK_COVERAGES = [0.90, 0.95, round(NEWSVENDOR_COVERAGE, 4), 0.99, 0.995, 0.998, 1.0]
 
 
-def choose_coverage(forecasts: pd.Series, ratios: pd.Series, costs: Costs = BREAD) -> float:
+def training_logs(
+    forecasts: pd.Series, ratios: pd.Series, timing: str = "after"
+) -> dict[float, pd.DataFrame]:
+    """The kitchen with the rule from CHECK_START, for each of CHECK_COVERAGES."""
+    return {
+        round(c, 4): simulate_rule(forecasts, ratios, c, timing, CHECK_START)
+        for c in CHECK_COVERAGES
+    }
+
+
+def cheapest_on_training(logs: dict[float, pd.DataFrame], costs: Costs = BREAD) -> float:
+    """The coverage whose kitchen cost least on the training period."""
+    totals = {
+        c: kitchen_costs(log, CHECK_START, CHECK_END, costs)["total_cost_eur"]
+        for c, log in logs.items()
+    }
+    return float(min(totals, key=totals.get))
+
+
+def choose_coverage(
+    forecasts: pd.Series, ratios: pd.Series, costs: Costs = BREAD, timing: str = "after"
+) -> float:
     """The cheapest coverage on the training period, never on the test year (ADR 0011)."""
-    check = coverage_costs(forecasts, ratios, CHECK_COVERAGES, CHECK_START, CHECK_END, costs)
-    return float(check["total_cost_eur"].idxmin())
+    return cheapest_on_training(training_logs(forecasts, ratios, timing), costs)
+
+
+def chosen_coverage(mode: str = "bread", timing: str = "after") -> float:
+    """The coverage chosen on the training period for this mode and timing."""
+    return CHOSEN_COVERAGE[(mode, timing)]
 
 
 def main() -> None:
     forecasts = write_forecasts() if "--write-forecasts" in sys.argv else load_forecasts()
     ratios = forecast_ratios(forecasts)
-    for mode in MODES:
-        costs = mode_costs(mode)
-        print(f"Mode {mode!r}: {costs.short:.2f} EUR short vs {costs.over:.3f} EUR leftover")
-        print(f"Check on the training period {CHECK_START.date()} - {CHECK_END.date()}:")
-        check = coverage_costs(forecasts, ratios, CHECK_COVERAGES, CHECK_START, CHECK_END, costs)
-        print(check.round(1).to_string())
-        print()
+    for timing in gs.TIMINGS:
+        for mode in MODES:
+            costs = mode_costs(mode)
+            print(f"Mode {mode!r}, dough made {timing} the service: ", end="")
+            print(f"{costs.short:.2f} EUR short vs {costs.over:.3f} EUR leftover")
+            print(f"Check on the training period {CHECK_START.date()} - {CHECK_END.date()}:")
+            check = coverage_costs(
+                forecasts, ratios, CHECK_COVERAGES, CHECK_START, CHECK_END, costs, timing
+            )
+            print(check.round(1).to_string())
+            print()
 
 
 if __name__ == "__main__":

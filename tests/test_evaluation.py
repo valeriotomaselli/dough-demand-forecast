@@ -109,3 +109,15 @@ def test_fridge_columns_are_consistent():
     assert (log["expiring_next_day"] <= log["good_left_for_next_day"]).all()
     # what expires tomorrow and is not used tomorrow becomes staff bread the day after
     assert (log["salvaged"].shift(-2).dropna() <= log["expiring_next_day"].iloc[:-2]).all()
+
+
+def test_the_slider_starts_at_the_rules_choice():
+    # the chosen coverage (training period) ran out 3 days; at 3 days the slider keeps it
+    # even if another coverage was cheaper on the test year
+    curve = pd.DataFrame(
+        {"sold_out_days": [8, 3, 3, 0], "total_cost_eur": [120, 95, 90, 150]},
+        index=[0.98, 0.99, 0.995, 1.0],
+    )
+    assert evaluation.coverage_for_slider(curve, 3, chosen=0.99) == 0.99
+    assert evaluation.coverage_for_slider(curve, 0, chosen=0.99) == 1.0
+    assert evaluation.coverage_for_slider(curve, 5, chosen=0.99) == 0.995

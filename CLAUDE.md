@@ -42,7 +42,10 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
 **Impasto**
 - Fatto il giorno D, si usa da D+1 (24 h, il momento migliore) fino a circa **70 h**
   (D+2, al limite D+3 se lavorato bene). Tra 24 e 48 h è più facile da stendere.
-- Si usano prima i panetti più vecchi (FIFO). Oltre la durata massima, i panetti diventano
+- Si usano prima i panetti più vecchi (FIFO).
+- Il locale sceglie **quando** fa l'impasto (ADR 0013): **dopo il servizio** (conta i
+  panetti rimasti) o **prima** (il frigo per domani è stimato, contando stasera come una
+  serata piena). Il metodo tradizionale impasta nello stesso momento. Oltre la durata massima, i panetti diventano
   **pane o focaccia per il personale**: non sono buttati, ma il loro valore è basso.
 
 **Quando l'impasto finisce**

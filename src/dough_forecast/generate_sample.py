@@ -236,19 +236,29 @@ def build_demand(calendar: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
 # --- Dough: the owner's "by eye" decisions and censored sales ----------------------------
 
 
-def by_eye_target(sold_history: list[int], fallback: float) -> int:
-    """Good dough the chef wants for the next service (the owner's current rule):
-    the maximum sold on the same weekday in the last BY_EYE_WEEKS weeks, plus
-    EMERGENCY_BUFFER dough balls.
+def same_weekday_best(sold_history: list[int], days_ahead: int = 1) -> int | None:
+    """The most sold on the same weekday as a service `days_ahead` days after the last
+    day of `sold_history`, in the last BY_EYE_WEEKS weeks (7, 14 and 21 days before
+    it). None while the history is too short."""
+    service = len(sold_history) - 1 + days_ahead
+    if service < max(WARM_UP_DAYS, 7 * BY_EYE_WEEKS):
+        return None
+    return max(sold_history[service - 7 * k] for k in range(1, BY_EYE_WEEKS + 1))
 
-    ``sold_history`` ends with today; the next service is the day after, so the same
-    weekday is 7, 14 and 21 days before it.
+
+def by_eye_target(sold_history: list[int], fallback: float, days_ahead: int = 1) -> int:
+    """Good dough the chef wants for a service (the owner's current rule): the maximum
+    sold on the same weekday in the last BY_EYE_WEEKS weeks, plus EMERGENCY_BUFFER
+    dough balls.
+
+    ``sold_history`` ends with the last day already served. Dough made after the
+    service is for the day after (``days_ahead=1``); dough made before it, while today
+    is not served yet, is for the day after today (``days_ahead=2``).
     """
-    if len(sold_history) < max(WARM_UP_DAYS, 7 * BY_EYE_WEEKS):
+    best = same_weekday_best(sold_history, days_ahead)
+    if best is None:
         return _ceil(fallback * WARM_UP_MARGIN)
-    tomorrow = len(sold_history)
-    same_weekday = [sold_history[tomorrow - 7 * k] for k in range(1, BY_EYE_WEEKS + 1)]
-    return max(same_weekday) + EMERGENCY_BUFFER
+    return best + EMERGENCY_BUFFER
 
 
 def _ceil(value: float) -> int:
@@ -256,13 +266,53 @@ def _ceil(value: float) -> int:
     return int(np.ceil(round(value, 6)))
 
 
-# A dough policy: given tomorrow's date and the pizzas sold so far (ending with today),
-# how much good dough the chef wants for tomorrow's service (M5: any rule can be plugged in)
+# A dough policy: given tomorrow's date and the pizzas sold so far (ending with the last
+# day already served), how much good dough the chef wants for tomorrow's service (M5:
+# any rule can be plugged in)
 Policy = Callable[[pd.Timestamp, list[int]], int]
+# A tonight estimate (dough made before the service, ADR 0013): given today's date and
+# the pizzas sold until yesterday, how many pizzas the chef expects to make tonight
+Estimate = Callable[[pd.Timestamp, list[int]], float]
+
+# When the chef makes tomorrow's dough (ADR 0013): after tonight's service, counting the
+# dough really left, or before it, estimating what tonight will use
+TIMINGS = ("after", "before")
 
 
 def by_eye_policy(tomorrow: pd.Timestamp, sold_history: list[int]) -> int:
+    """The owner's rule, dough made after the service (the history ends with today)."""
     return by_eye_target(sold_history, base_pizzas(tomorrow))
+
+
+def by_eye_policy_before(tomorrow: pd.Timestamp, sold_history: list[int]) -> int:
+    """The owner's rule, dough made before the service (the history ends yesterday)."""
+    return by_eye_target(sold_history, base_pizzas(tomorrow), days_ahead=2)
+
+
+def by_eye_tonight(today: pd.Timestamp, sold_history: list[int]) -> float:
+    """What the chef expects tonight with the same habit: the best of the same weekday
+    in the last 3 weeks (no emergency buffer: it is an estimate, not a target)."""
+    best = same_weekday_best(sold_history, days_ahead=1)
+    return base_pizzas(today) if best is None else best
+
+
+def left_after_service(
+    batches: list[list[int]], day: int, used: int, item: PreparedItem = DOUGH_BALL
+) -> int:
+    """Good dough left for the next day if tonight's service uses `used` balls, oldest
+    first. `batches` is not changed."""
+    max_age_days = item.shelf_life_hours // 24
+    lead_days = item.lead_time_hours // 24
+    to_use = used
+    left_for_next_day = 0
+    for made, left in batches:  # oldest first
+        if day - made >= lead_days:
+            take = min(left, to_use)
+            left -= take
+            to_use -= take
+        if (day + lead_days) - made <= max_age_days:
+            left_for_next_day += left
+    return left_for_next_day
 
 
 def simulate_dough(
@@ -270,15 +320,24 @@ def simulate_dough(
     demand: pd.DataFrame,
     item: PreparedItem = DOUGH_BALL,
     policy: Policy = by_eye_policy,
+    timing: str = "after",
+    tonight: Estimate | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Simulate the kitchen day by day.
 
-    Each evening the chef makes the dough for the next day (lead time 24 h): the good
-    dough the `policy` wants for tomorrow, net of the good dough left over. Dough is used
-    oldest first; a batch can be used on the service days while its age is within the
-    shelf life (24 h and 48 h, not 72 h), then it is salvaged. When the dough runs out,
-    sales stop: both channels lose the same share.
+    Each day the chef makes the dough for the next day (lead time 24 h): the good dough
+    the `policy` wants for tomorrow, net of the good dough left for tomorrow. With
+    `timing="after"` it is made after the service, counting the dough really left; with
+    `timing="before"` it is made before the service, and the dough left is estimated
+    from `tonight` (ADR 0013). Dough is used oldest first; a batch can be used on the
+    service days while its age is within the shelf life (24 h and 48 h, not 72 h), then
+    it is salvaged. When the dough runs out, sales stop: both channels lose the same
+    share.
     """
+    if timing not in TIMINGS:
+        raise ValueError(f"unknown timing {timing!r}, expected one of {TIMINGS}")
+    if timing == "before" and tonight is None:
+        raise ValueError("dough made before the service needs a tonight estimate")
     max_age_days = item.shelf_life_hours // 24  # service days a batch can be used
     lead_days = item.lead_time_hours // 24
     totals = demand.pivot(index="date", columns="channel", values="demand")
@@ -288,12 +347,20 @@ def simulate_dough(
     sold_history: list[int] = []
     log, sales = [], []
     for i, day in enumerate(dates):
+        has_tomorrow = i + lead_days < len(dates)
+        tomorrow = pd.Timestamp(dates[i + lead_days]) if has_tomorrow else None
         # 1. salvage batches too old to be used today
         salvaged = sum(left for made, left in batches if i - made > max_age_days)
         batches = [[made, left] for made, left in batches if i - made <= max_age_days]
         # 2. service: usable batches are those made at least lead_days ago
         usable = [b for b in batches if i - b[0] >= lead_days]
         available = sum(left for _, left in usable)
+        available_last_day = sum(left for made, left in usable if i - made == max_age_days)
+        # dough made before the service: the dough left for tomorrow is an estimate
+        if timing == "before" and has_tomorrow:
+            expected = _ceil(tonight(pd.Timestamp(day), sold_history))
+            assumed_left = left_after_service(batches, i, expected, item)
+            target = policy(tomorrow, sold_history)
         dine_in, takeaway = int(totals.at[day, "dine_in"]), int(totals.at[day, "takeaway"])
         wanted = dine_in + takeaway
         served = min(wanted, available)
@@ -308,7 +375,7 @@ def simulate_dough(
         sales.append({"date": day, "channel": "dine_in", "pizzas_sold": served - sold_take})
         sales.append({"date": day, "channel": "takeaway", "pizzas_sold": sold_take})
         sold_history.append(served)
-        # 3. evening: make tomorrow's dough, net of the good dough left for tomorrow
+        # 3. after the service: the good dough really left for tomorrow
         left_for_tomorrow = sum(
             left for made, left in batches if (i + lead_days) - made <= max_age_days
         )
@@ -316,23 +383,27 @@ def simulate_dough(
         expiring_tomorrow = sum(
             left for made, left in batches if (i + lead_days) - made == max_age_days
         )
-        if i + lead_days < len(dates):
-            tomorrow = pd.Timestamp(dates[i + lead_days])
+        if timing == "after" and has_tomorrow:
+            assumed_left = left_for_tomorrow
             target = policy(tomorrow, sold_history)
-            made = max(target - left_for_tomorrow, 0)
+        if has_tomorrow:
+            made = max(target - assumed_left, 0)
             batches.append([i, made])
-        else:
-            made = 0
+        else:  # last day of the data: no decision
+            assumed_left, target, made = left_for_tomorrow, 0, 0
         log.append(
             {
                 "date": day,
                 "item_id": item.id,
                 "available": available,
+                "available_last_day": available_last_day,
                 "used": served,
                 "sold_out": sold_out,
                 "salvaged": salvaged,
                 "good_left_for_next_day": left_for_tomorrow,
                 "expiring_next_day": expiring_tomorrow,
+                "assumed_left_for_next_day": assumed_left,
+                "target_for_next_day": target,
                 "made_for_next_day": made,
             }
         )

@@ -195,6 +195,50 @@ def test_by_eye_rule_uses_a_safe_default_at_the_start():
     assert gs.by_eye_target([40] * 5, fallback=50) == 55  # 50 + 10%
 
 
+def three_weeks_ending_on_sunday():
+    week = [None, 30, 35, 45, 75, 95, 70]
+    history = []
+    for monday in (28, 35, 31):
+        history += [monday, *week[1:]]
+    return history
+
+
+def test_by_eye_rule_before_the_service_looks_at_the_same_weekday():
+    # dough made on Sunday afternoon, before the service: Sunday is not sold yet, and the
+    # dough is for Monday, two days after the last day known (Saturday)
+    history = three_weeks_ending_on_sunday()[:-1]
+    assert gs.by_eye_target(history, fallback=50, days_ahead=2) == 55
+
+
+def test_by_eye_estimate_of_tonight_is_the_best_same_weekday_without_buffer():
+    history = three_weeks_ending_on_sunday()[:-1]  # known until Saturday, tonight Sunday
+    assert gs.by_eye_tonight(pd.Timestamp("2026-03-15"), history) == 70
+
+
+@pytest.mark.parametrize(
+    ("used", "left"),
+    [
+        (91, 29),  # 40 old balls first, then 51 of the 80 made yesterday: 29 left
+        (30, 80),  # 10 old balls unused go to bread: not good for tomorrow
+        (200, 0),  # tonight uses everything
+    ],
+)
+def test_dough_left_after_tonight_oldest_first(used, left):
+    # day 2: 40 balls made on day 0 (tonight their last service), 80 made on day 1
+    assert gs.left_after_service([[0, 40], [1, 80]], day=2, used=used) == left
+
+
+def test_dough_timing_must_be_known():
+    calendar = pd.DataFrame({"date": [date(2026, 3, 13)]})
+    demand = pd.DataFrame(
+        {"date": [date(2026, 3, 13)] * 2, "channel": ["dine_in", "takeaway"], "demand": [1, 1]}
+    )
+    with pytest.raises(ValueError):
+        gs.simulate_dough(calendar, demand, timing="lunch")
+    with pytest.raises(ValueError):  # before the service, tonight must be estimated
+        gs.simulate_dough(calendar, demand, timing="before")
+
+
 def test_sales_never_exceed_the_dough_or_the_demand(data):
     log = data["dough_log"]
     sales = data["daily_sales"].groupby("date")["pizzas_sold"].sum()
