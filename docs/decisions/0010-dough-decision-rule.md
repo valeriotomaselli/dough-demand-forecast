@@ -53,10 +53,14 @@ balls that would reach 72 h become staff bread, worth half their cost (~0.07 €
 
 - Fewer days without dough and lower cost, but **more staff bread** than "by eye":
   with salvage this cheap, the euros say it is worth it. The owner accepted this.
-- **Two modes, 99.5% by default:** a restaurant that does not want to bake staff bread
-  can use the **"low bread" mode** with the newsvendor coverage (97.8%, `NEWSVENDOR_COVERAGE`):
-  on the test year still better than "by eye" in sold-out days, staff bread and euros.
-  The M6 dashboard will offer both.
+- **The mode depends on what the restaurant does with leftover dough:**
+
+  | Leftover dough… | Mode | Cost of an extra ball | Coverage |
+  |---|---|---|---|
+  | becomes staff bread or focaccia | **B**, chosen in the simulated kitchen | 0.07 € (half cost) | 99.5% |
+  | is thrown away | **A**, newsvendor formula | 0.137 € (full cost) | ≈ 95.7% |
+
+  The full-cost mode is implemented in M6, together with the selector in the dashboard.
 - **Unstable quantile:** with ~330 known errors a year, the 99.5% quantile is about the
   second-worst day of the year; one or two odd days set a whole year's target (291
   salvaged balls on the training period, 1,052 on the test year).
