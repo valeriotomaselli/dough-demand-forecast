@@ -88,9 +88,8 @@ DOUGH_BALL = PreparedItem(
 # Read literally: the busiest day of each of the last 3 weeks, averaged, is the stock
 # of good dough the chef wants for every service day.
 BY_EYE_WEEKS = 3
-# On a sold-out day the chef knows he could have sold more: he counts that day as
-# 15% busier than what was sold (assumption, to be confirmed by the owner)
-SOLD_OUT_BUMP = 1.15
+# ...plus about twenty dough balls "for emergencies" (owner)
+EMERGENCY_BUFFER = 20
 WARM_UP_DAYS = 21  # before there is enough history, the chef makes 10% over the base
 WARM_UP_MARGIN = 1.10
 
@@ -215,17 +214,17 @@ def build_demand(calendar: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
 # --- Dough: the owner's "by eye" decisions and censored sales ----------------------------
 
 
-def by_eye_target(sold_history: list[float], fallback: float) -> int:
+def by_eye_target(sold_history: list[int], fallback: float) -> int:
     """Good dough the chef wants for the next service (the owner's current rule):
-    the average of the busiest day of each of the last BY_EYE_WEEKS weeks.
-    ``sold_history`` holds what the chef remembers: sales, bumped on sold-out days."""
+    the average of the busiest day of each of the last BY_EYE_WEEKS weeks, plus
+    EMERGENCY_BUFFER dough balls."""
     if len(sold_history) < max(WARM_UP_DAYS, 7 * BY_EYE_WEEKS):
         return _ceil(fallback * WARM_UP_MARGIN)
     weeks = [
         sold_history[len(sold_history) - 7 * (k + 1) : len(sold_history) - 7 * k]
         for k in range(BY_EYE_WEEKS)
     ]
-    return _ceil(np.mean([max(week) for week in weeks]))
+    return _ceil(np.mean([max(week) for week in weeks])) + EMERGENCY_BUFFER
 
 
 def _ceil(value: float) -> int:
@@ -249,7 +248,7 @@ def simulate_dough(
     dates = list(calendar["date"])
 
     batches: list[list[int]] = []  # [day made, balls left], oldest first
-    sold_history: list[float] = []  # what the chef remembers of each day
+    sold_history: list[int] = []
     log, sales = [], []
     for i, day in enumerate(dates):
         # 1. salvage batches too old to be used today
@@ -271,7 +270,7 @@ def simulate_dough(
         sold_take = round(takeaway * share)
         sales.append({"date": day, "channel": "dine_in", "pizzas_sold": served - sold_take})
         sales.append({"date": day, "channel": "takeaway", "pizzas_sold": sold_take})
-        sold_history.append(served * SOLD_OUT_BUMP if sold_out else served)
+        sold_history.append(served)
         # 3. evening: make tomorrow's dough, net of the good dough left for tomorrow
         if i + lead_days < len(dates):
             tomorrow = pd.Timestamp(dates[i + lead_days])

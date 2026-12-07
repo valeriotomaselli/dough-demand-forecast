@@ -23,9 +23,9 @@ are qualitative and must be turned into numbers.
 - **The kitchen is simulated day by day**: dough made the evening before, usable at 24 h
   and 48 h (shelf life 70 h), oldest first, then salvaged as staff bread. When dough runs
   out, sales are cut: the data contains **censored demand**, as real data would.
-- **The "by eye" rule**: the stock of good dough the chef wants for the next service is
-  the **average of the busiest day of each of the last 3 weeks**. On a sold-out day the
-  chef remembers the day as **15% busier** than what was sold (assumption to confirm).
+- **The "by eye" rule** (owner): the stock of good dough the chef wants for the next
+  service is the **average of the busiest day of each of the last 3 weeks, plus about 20
+  dough balls "for emergencies"**.
 
 ## Alternatives considered
 
@@ -33,11 +33,14 @@ are qualitative and must be turned into numbers.
   channels, no drivers and no stockouts.
 - **"By eye" per weekday** (average of the same weekday): it spirals down on censored
   data, because the chef could never make more than he had already sold.
+- **No buffer, +15% after a sold-out day** (first draft, an assumption): replaced by the
+  owner's real rule, the fixed buffer of about 20 dough balls.
 
 ## Consequences
 
-- With the "by eye" rule the dough runs out on about **34 days a year** (mostly
-  Saturdays) and about **2,500 dough balls a year** become staff bread: roughly
-  **340 € of dough + 1,270 € of lost margin** a year to beat in M6.
+- With the "by eye" rule the dough runs out on only about **8 days a year** (mostly
+  Saturdays), but about **4,300 dough balls a year** (18% of what is made) become staff
+  bread: roughly **590 € of dough + 240 € of lost margin** a year to beat in M6. The
+  model must cut the excess without causing more sold-out days.
 - The true demand is saved in `daily_demand.csv` for evaluation only: models must learn
   from `daily_sales.csv` and the calendar.

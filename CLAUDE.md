@@ -66,10 +66,10 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
 
 **Metodo attuale "a occhio" (da battere)**
 - Panetti da fare = **media dei picchi massimi delle ultime 2-3 settimane** (il giorno più
-  pieno di ognuna delle ultime 3 settimane, poi la media), meno i panetti buoni avanzati.
-- Nei giorni di esaurito il pizzaiolo ricorda il giorno come +15% (ipotesi, ADR 0005).
-- Risultato sui dati di esempio: ~34 giorni l'anno senza impasto (soprattutto sabato),
-  ~2.500 panetti l'anno a pane/focaccia: ~340 € + ~1.270 € di margine perso.
+  pieno di ognuna delle ultime 3 settimane, poi la media) **+ circa 20 panetti per
+  emergenza**, meno i panetti buoni avanzati.
+- Risultato sui dati di esempio: ~8 giorni l'anno senza impasto (soprattutto sabato), ma
+  ~4.300 panetti l'anno (18%) a pane/focaccia: ~590 € + ~240 € di margine perso.
 
 ## Milestone (spunta quando completata)
 

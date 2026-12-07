@@ -148,11 +148,11 @@ def test_rain_lowers_dine_in_and_raises_takeaway_in_the_data(data, calendar):
 # --- Dough: the "by eye" rule and the kitchen simulation ---------------------------------
 
 
-def test_by_eye_rule_averages_the_weekly_peaks():
-    # three weeks whose busiest days are 80, 90 and 100 -> 90 dough balls
+def test_by_eye_rule_averages_the_weekly_peaks_plus_twenty():
+    # three weeks whose busiest days are 80, 90 and 100 -> 90 + 20 for emergencies
     weeks = [[30, 30, 35, 45, 70, peak, 60] for peak in (80, 90, 100)]
     history = [sold for week in weeks for sold in week]
-    assert gs.by_eye_target(history, fallback=50) == 90
+    assert gs.by_eye_target(history, fallback=50) == 110
 
 
 def test_by_eye_rule_uses_a_safe_default_at_the_start():
@@ -185,8 +185,15 @@ def test_every_dough_ball_is_used_or_salvaged(data):
     assert 0 <= remaining <= 200  # what is left in the fridge on the last evening
 
 
-def test_dough_runs_out_mostly_on_saturdays(data):
+def test_by_eye_rarely_runs_out_mostly_on_saturdays(data):
     log = data["dough_log"].assign(weekday=lambda df: pd.to_datetime(df["date"]).dt.day_of_week)
     rate = log.groupby("weekday")["sold_out"].mean()
     assert rate.idxmax() == 5  # Saturday
-    assert 15 <= log["sold_out"].sum() / 3 <= 60  # a realistic number of sold-out days a year
+    assert 2 <= log["sold_out"].sum() / 3 <= 20  # the +20 buffer makes sold-outs rare
+
+
+def test_by_eye_makes_a_lot_of_staff_bread(data):
+    # the price of the +20 buffer: many dough balls end their life as bread
+    log = data["dough_log"]
+    salvaged_share = log["salvaged"].sum() / log["made_for_next_day"].sum()
+    assert 0.15 <= salvaged_share <= 0.30
