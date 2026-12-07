@@ -11,3 +11,5 @@ if a decision changes, a new ADR supersedes the old one.
 | [0003](0003-real-weather-from-open-meteo.md) | Real historical weather for Rome from Open-Meteo | Accepted |
 | [0004](0004-engineering-baseline.md) | Same engineering baseline as restaurant-food-cost from day one | Accepted |
 | [0005](0005-synthetic-data-assumptions.md) | Synthetic data: three years, calibrated volumes, censored sales, "by eye" rule | Accepted |
+| [0006](0006-evaluate-against-demand-and-sales.md) | Forecasts evaluated against both true demand and sales | Accepted |
+| [0007](0007-forecasters-as-plain-functions-and-backtest.md) | Forecasters are plain functions, tested day by day by a backtest | Accepted |
