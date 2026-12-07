@@ -83,7 +83,7 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
       partite ed eventi sintetici)
 - [x] **M3 – Baseline**: previsioni semplici da battere (stesso giorno settimana scorsa,
       media mobile) e metriche
-- [ ] **M4 – Modello**: 2-3 alternative, confronto con la baseline (ADR)
+- [x] **M4 – Modello**: 2-3 alternative, confronto con la baseline (ADR)
 - [ ] **M5 – Decisione**: da domanda prevista a panetti da preparare (newsvendor con scorta)
 - [ ] **M6 – Valutazione**: un anno simulato, euro persi + recuperati contro "a occhio"
 - [ ] **M7 – Dashboard e pubblicazione**: Streamlit, README, demo online, post
