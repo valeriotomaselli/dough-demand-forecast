@@ -57,7 +57,8 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
   | Fattore | Sala | Asporto |
   |---|---|---|
   | Pioggia | −30% | +25% |
-  | Partita importante | −30% | +25% |
+  | Partita importante **serale** (dalle 20:00; alle 18 quasi nulla) | −30% | +25% |
+  | Molto freddo (minima ≤ 2 °C, ~10 giorni l'anno) | −20% feriali, −10% weekend | idem |
   | Ponte | −20/30% | −20/30% |
   | Evento bloccante in città (2-3 l'anno) | −20/30% | −20/30% |
 - Festività: **31/12 e 15/8 poco lavoro**, **San Valentino di più**.
@@ -70,8 +71,8 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
   (es. ultimi tre lunedì 28, 35, 31 → 55).
 - I panetti si usano a 24 h e a 48 h (prima i più vecchi); a pane solo quelli che
   arriverebbero a 72 h.
-- Risultato sui dati di esempio: ~10 giorni l'anno senza impasto (venerdì e sabato),
-  ~700 panetti l'anno (3,6%) a pane/focaccia: ~100 € + ~300 € di margine perso.
+- Risultato sui dati di esempio: ~9 giorni l'anno senza impasto (venerdì-domenica),
+  ~720 panetti l'anno a pane/focaccia: ~100 € + ~230 € di margine perso.
 
 ## Milestone (spunta quando completata)
 

@@ -20,6 +20,10 @@ are qualitative and must be turned into numbers.
   events: ×0.75 on both. New Year's Eve and Ferragosto ×0.5, Valentine's Day ×1.3.
 - **About 25 big matches a year** (Sep-May, 70% at weekends) and **2-3 blocking city
   events a year**, both synthetic; real weather (ADR 0003) and real Italian holidays.
+- **Only evening matches count** (kick-off from 20:00; owner: an 18:00 match moves
+  almost nothing). Weekend kick-offs 15:00 / 18:00 / 20:45, midweek 21:00.
+- **Very cold evenings** (minimum ≤ 2 °C, about 10 days a year in Rome; the threshold is
+  our choice): −20% on working days, −10% at weekends, both channels.
 - **The kitchen is simulated day by day**: dough made the evening before, usable at 24 h
   and 48 h (shelf life 70 h), oldest first, then salvaged as staff bread. When dough runs
   out, sales are cut: the data contains **censored demand**, as real data would.
@@ -43,9 +47,9 @@ are qualitative and must be turned into numbers.
 
 ## Consequences
 
-- With the "by eye" rule the dough runs out on about **10 days a year** (mostly Fridays
-  and Saturdays) and about **700 dough balls a year** (3.6% of what is made) become staff
-  bread: roughly **100 € of dough + 300 € of lost margin** a year to beat in M6. The
+- With the "by eye" rule the dough runs out on about **9 days a year** (mostly Friday to
+  Sunday) and about **720 dough balls a year** become staff bread: roughly **100 € of
+  dough + 230 € of lost margin** a year to beat in M6. The
   owner's rule is already good; the model must beat it on both sides.
 - The true demand is saved in `daily_demand.csv` for evaluation only: models must learn
   from `daily_sales.csv` and the calendar.
