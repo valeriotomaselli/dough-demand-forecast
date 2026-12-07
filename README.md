@@ -26,7 +26,7 @@ from the [`holidays`](https://pypi.org/project/holidays/) library.
 
 ## Tech stack
 
-Python 3.12 (uv) · pandas · DuckDB · statsmodels · scikit-learn · Streamlit · pytest · ruff
+Python 3.12 (uv) · pandas · DuckDB · statsmodels · scikit-learn · Streamlit · Plotly · pytest · ruff
 
 ## Run locally
 
@@ -36,7 +36,8 @@ uv run pytest    # run the tests
 uv run python -m dough_forecast.backtest   # forecasts vs baselines on the test year
 uv run python -m dough_forecast.decision   # choose the coverage on the training period
 uv run python -m dough_forecast.decision --write-forecasts   # recompute the saved forecasts
-uv run python -m dough_forecast.evaluation # one year in euros vs "by eye", both modes
+uv run python -m dough_forecast.evaluation # one year in euros vs "by eye", modes and timings
+uv run streamlit run app/streamlit_app.py  # the dashboard, at http://localhost:8501
 ```
 
 ## License
