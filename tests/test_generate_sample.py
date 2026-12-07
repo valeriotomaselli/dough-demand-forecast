@@ -1,0 +1,192 @@
+"""Domain and consistency tests for the synthetic sample data (M2).
+
+Expected values are the owner's rules (CLAUDE.md): takeaway 5-10%, rain and big matches
+-30% dine-in / +25% takeaway, bridge days and city events -20/30%, 2-3 blocking events a
+year, New Year's Eve and Ferragosto quiet, Valentine's Day busy.
+"""
+
+from datetime import date
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+from dough_forecast import generate_sample as gs
+
+
+@pytest.fixture(scope="module")
+def data():
+    return gs.build_all()
+
+
+@pytest.fixture(scope="module")
+def calendar(data):
+    return data["calendar"].assign(date=lambda df: pd.to_datetime(df["date"]))
+
+
+def normal_row(**changes):
+    row = dict(
+        is_rainy=False, big_match=False, is_bridge_day=False, city_event=False,
+        special_day_factor=1.0,
+    )  # fmt: skip
+    return SimpleNamespace(**{**row, **changes})
+
+
+A_TUESDAY = pd.Timestamp("2026-03-03")
+
+
+# --- Reproducibility and shape -----------------------------------------------------------
+
+
+def test_data_is_reproducible(data):
+    again = gs.build_all()
+    for name, df in data.items():
+        pd.testing.assert_frame_equal(df, again[name], obj=name)
+
+
+def test_three_years_of_days(calendar):
+    assert len(calendar) == 1096  # Dec 2023 - Nov 2026, 2024 is a leap year
+    assert calendar["date"].min() == pd.Timestamp("2023-12-01")
+    assert calendar["date"].max() == pd.Timestamp("2026-11-30")
+
+
+# --- Demand drivers: exact factors -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("driver", "dine_in_factor", "takeaway_factor"),
+    [
+        ("is_rainy", 0.70, 1.25),
+        ("big_match", 0.70, 1.25),
+        ("is_bridge_day", 0.75, 0.75),
+        ("city_event", 0.75, 0.75),
+    ],
+)
+def test_driver_factors(driver, dine_in_factor, takeaway_factor):
+    dine_normal, take_normal = gs.expected_demand(A_TUESDAY, normal_row())
+    dine, take = gs.expected_demand(A_TUESDAY, normal_row(**{driver: True}))
+    assert dine / dine_normal == pytest.approx(dine_in_factor)
+    assert take / take_normal == pytest.approx(takeaway_factor)
+
+
+def test_takeaway_share_on_a_normal_day():
+    dine, take = gs.expected_demand(A_TUESDAY, normal_row())
+    assert 0.05 <= take / (dine + take) <= 0.10
+
+
+@pytest.mark.parametrize(
+    ("day", "factor"),
+    [(date(2025, 12, 31), 0.5), (date(2026, 8, 15), 0.5), (date(2026, 2, 14), 1.3)],
+)
+def test_special_days(calendar, day, factor):
+    row = calendar.loc[calendar["date"] == pd.Timestamp(day)].iloc[0]
+    assert row["special_day_factor"] == factor
+
+
+# --- Calendar ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "day",
+    [
+        date(2024, 4, 26),  # Friday after Liberation Day (Thursday)
+        date(2026, 6, 1),  # Monday before Republic Day (Tuesday)
+    ],
+)
+def test_bridge_days(calendar, day):
+    assert calendar.loc[calendar["date"] == pd.Timestamp(day), "is_bridge_day"].item()
+
+
+def test_no_bridge_when_the_holiday_is_on_friday(calendar):
+    # 25 April 2025 is a Friday: no bridge on Thursday 24
+    assert not calendar.loc[calendar["date"] == pd.Timestamp("2025-04-24"), "is_bridge_day"].item()
+
+
+def per_year(calendar, column):
+    year = (calendar["date"] >= "2024-12-01").astype(int) + (calendar["date"] >= "2025-12-01")
+    return calendar.groupby(year)[column].sum().tolist()
+
+
+def test_about_25_big_matches_a_year_outside_summer(calendar):
+    assert all(15 <= n <= 35 for n in per_year(calendar, "big_match"))
+    summer = calendar["date"].dt.month.isin([6, 7, 8])
+    assert not calendar.loc[summer, "big_match"].any()
+
+
+def test_two_or_three_blocking_city_events_a_year(calendar):
+    assert all(2 <= n <= 3 for n in per_year(calendar, "city_event"))
+
+
+def test_weather_is_real_and_complete(calendar):
+    assert calendar["precipitation_mm"].notna().all()
+    rainy_days_a_year = calendar["is_rainy"].sum() / 3
+    assert 60 <= rainy_days_a_year <= 110  # Rome: about 80 rainy days a year
+
+
+# --- Volumes (same pizzeria as restaurant-food-cost) ------------------------------------------
+
+
+def test_last_year_matches_restaurant_food_cost(data):
+    demand = data["daily_demand"].assign(date=lambda df: pd.to_datetime(df["date"]))
+    last_year = demand[demand["date"] >= gs.LAST_YEAR_START]["demand"].sum()
+    assert last_year == pytest.approx(19_385, rel=0.03)
+
+
+def test_rain_lowers_dine_in_and_raises_takeaway_in_the_data(data, calendar):
+    demand = data["daily_demand"].assign(date=lambda df: pd.to_datetime(df["date"]))
+    demand = demand.merge(calendar, on="date")
+    normal = ~(demand["big_match"] | demand["is_bridge_day"] | demand["city_event"])
+    normal &= demand["special_day_factor"] == 1.0
+    demand = demand[normal].copy()
+    # remove weekday, month and growth: demand relative to the base of that day
+    demand["relative"] = demand["demand"] / demand["date"].map(gs.base_pizzas)
+    means = demand.groupby(["channel", "is_rainy"])["relative"].mean()
+    assert means["dine_in", True] / means["dine_in", False] == pytest.approx(0.70, abs=0.06)
+    assert means["takeaway", True] / means["takeaway", False] == pytest.approx(1.25, abs=0.15)
+
+
+# --- Dough: the "by eye" rule and the kitchen simulation ---------------------------------
+
+
+def test_by_eye_rule_averages_the_weekly_peaks():
+    # three weeks whose busiest days are 80, 90 and 100 -> 90 dough balls
+    weeks = [[30, 30, 35, 45, 70, peak, 60] for peak in (80, 90, 100)]
+    history = [sold for week in weeks for sold in week]
+    assert gs.by_eye_target(history, fallback=50) == 90
+
+
+def test_by_eye_rule_uses_a_safe_default_at_the_start():
+    assert gs.by_eye_target([40] * 5, fallback=50) == 55  # 50 + 10%
+
+
+def test_sales_never_exceed_the_dough_or_the_demand(data):
+    log = data["dough_log"]
+    sales = data["daily_sales"].groupby("date")["pizzas_sold"].sum()
+    demand = data["daily_demand"].groupby("date")["demand"].sum()
+    log = log.set_index("date")
+    assert (sales == log["used"]).all()
+    assert (log["used"] <= log["available"]).all()
+    assert (sales <= demand).all()
+
+
+def test_sold_out_days_are_censored(data):
+    log = data["dough_log"].set_index("date")
+    demand = data["daily_demand"].groupby("date")["demand"].sum()
+    sales = data["daily_sales"].groupby("date")["pizzas_sold"].sum()
+    sold_out = log["sold_out"]
+    assert (sold_out == (demand > log["available"])).all()
+    assert (sales[sold_out] < demand[sold_out]).all()  # demand is hidden on those days
+    assert (sales[~sold_out] == demand[~sold_out]).all()
+
+
+def test_every_dough_ball_is_used_or_salvaged(data):
+    log = data["dough_log"]
+    remaining = log["made_for_next_day"].sum() - log["used"].sum() - log["salvaged"].sum()
+    assert 0 <= remaining <= 200  # what is left in the fridge on the last evening
+
+
+def test_dough_runs_out_mostly_on_saturdays(data):
+    log = data["dough_log"].assign(weekday=lambda df: pd.to_datetime(df["date"]).dt.day_of_week)
+    rate = log.groupby("weekday")["sold_out"].mean()
+    assert rate.idxmax() == 5  # Saturday
+    assert 15 <= log["sold_out"].sum() / 3 <= 60  # a realistic number of sold-out days a year
