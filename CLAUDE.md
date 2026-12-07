@@ -1,0 +1,90 @@
+# CLAUDE.md — Progetto 2: dough-demand-forecast
+
+Le regole generali (come lavoriamo, lingua, stack, sicurezza) stanno nel `CLAUDE.md`
+del workspace `carriera/`. Qui c'è solo quello che riguarda questo progetto.
+
+## Il problema (raccontato da chi lavora in pizzeria)
+
+L'impasto si prepara **in anticipo**: deve maturare almeno 24 ore. Ogni giorno il
+pizzaiolo decide quanti panetti fare per i giorni successivi. Troppi → il giorno dopo
+sono meno buoni da stendere e alla fine diventano pane o focaccia per il personale.
+Troppo pochi → l'impasto finisce durante il servizio e una parte dei clienti se ne va.
+Oggi la decisione si prende "a occhio".
+
+## La soluzione
+
+1. prevedere la **domanda giornaliera** di pizze, separata per **sala** e **asporto**,
+   tenendo conto di giorno, stagione, meteo, partite, ponti, eventi e festività;
+2. trasformare la previsione in una **decisione**: quanti panetti preparare oggi, data la
+   scorta che c'è, con la logica del problema del giornalaio (newsvendor) adattata a una
+   scorta che dura più giorni;
+3. misurare il risultato in **euro**: panetti recuperati come pane + margine perso per
+   esaurimento, contro il metodo attuale "a occhio";
+4. mostrarlo in una **dashboard Streamlit** pubblicata online.
+
+Pubblico del README: titolari e pizzaioli, recruiter, potenziali clienti.
+
+## Nomi
+
+- Repo GitHub e nome di distribuzione: **`dough-demand-forecast`**
+- Nome di import Python: **`dough_forecast`**
+- Cartella locale: `progetti/dough-demand-forecast`
+- Il codice è **generico** (ADR 0002): parla di *preparazione* con durata e anticipo;
+  il panetto è il primo esempio. Esempi, README e dashboard parlano di pizzeria.
+
+## Stack
+
+Python 3.12 (uv) · pandas · DuckDB · statsmodels / scikit-learn (da decidere in M4) ·
+Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Open-Meteo (meteo)
+
+## Regole di dominio (verificale nei test)
+
+**Impasto**
+- Fatto il giorno D, si usa da D+1 (24 h, il momento migliore) fino a circa **70 h**
+  (D+2, al limite D+3 se lavorato bene). Tra 24 e 48 h è più facile da stendere.
+- Si usano prima i panetti più vecchi (FIFO). Oltre la durata massima, i panetti diventano
+  **pane o focaccia per il personale**: non sono buttati, ma il loro valore è basso.
+
+**Quando l'impasto finisce**
+- Il **60%** dei clienti rimasti senza pizza resta e ordina altro (antipasti, primi,
+  secondi, fritti); il **40%** è vendita persa.
+- Costo di un panetto che manca ≈ 0,40 × margine medio di una pizza (≈ 7,70 € nel
+  progetto 1) ≈ **3 €**. Costo di un panetto in più: basso (qualità, poi recupero).
+
+**Domanda (pizzeria a Roma, stessi volumi del progetto 1 nell'ultimo anno)**
+- Asporto in un giorno normale: **5-10%** delle pizze.
+- Fattori, in ordine di importanza:
+  | Fattore | Sala | Asporto |
+  |---|---|---|
+  | Pioggia | −30% | +25% |
+  | Partita importante | −30% | +25% |
+  | Ponte | −20/30% | −20/30% |
+  | Evento bloccante in città (2-3 l'anno) | −20/30% | −20/30% |
+- Festività: **31/12 e 15/8 poco lavoro**, **San Valentino di più**.
+- La domanda è **censurata**: nei giorni in cui l'impasto finisce, le vendite registrate
+  sono più basse della domanda vera.
+
+**Metodo attuale "a occhio" (da battere)**
+- Panetti da fare = **media dei picchi massimi delle ultime 2-3 settimane**.
+
+## Milestone (spunta quando completata)
+
+- [ ] **M1 – Setup**: uv, struttura, ruff, pytest, CI con azioni fissate per SHA,
+      Dependabot con cooldown, `main` protetto, repo GitHub pubblico
+- [ ] **M2 – Dati**: 3 anni (dic 2023 – nov 2026) sintetici ma coerenti: domanda per canale,
+      vendite censurate, storico "a occhio", calendario (meteo reale, festività, ponti,
+      partite ed eventi sintetici)
+- [ ] **M3 – Baseline**: previsioni semplici da battere (stesso giorno settimana scorsa,
+      media mobile) e metriche
+- [ ] **M4 – Modello**: 2-3 alternative, confronto con la baseline (ADR)
+- [ ] **M5 – Decisione**: da domanda prevista a panetti da preparare (newsvendor con scorta)
+- [ ] **M6 – Valutazione**: un anno simulato, euro persi + recuperati contro "a occhio"
+- [ ] **M7 – Dashboard e pubblicazione**: Streamlit, README, demo online, post
+
+## Note per Claude
+
+- I dati reali li metto io in `data/raw/`: non leggerli né copiarli in file tracciati da
+  git senza chiedere. Per lo sviluppo usa `data/sample/`.
+- Dopo ogni milestone: aggiorna la checklist qui sopra, la `ROADMAP.md` del workspace e
+  il diario.
+- In futuro: generalizzare **entrambi i progetti** alla ristorazione (non solo pizzeria).

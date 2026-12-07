@@ -1,0 +1,32 @@
+# --- Real data: NEVER commit (only synthetic/anonymized data goes in data/sample/) ---
+data/raw/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Local databases ---
+*.duckdb
+*.duckdb.wal
+
+# --- Python / tooling ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Streamlit local secrets ---
+.streamlit/secrets.toml

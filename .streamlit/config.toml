@@ -1,0 +1,15 @@
+# Streamlit settings, used locally and on Streamlit Community Cloud.
+# Must stay at the repository root even though the app is in app/.
+
+[browser]
+# Do not send usage statistics to Streamlit (privacy: on by default)
+gatherUsageStats = false
+
+[server]
+# No browser tab opened automatically; no "file changed" reload on the server
+headless = true
+runOnSave = false
+
+[client]
+# Hide the developer menu entries from visitors
+toolbarMode = "viewer"
