@@ -23,9 +23,10 @@ are qualitative and must be turned into numbers.
 - **The kitchen is simulated day by day**: dough made the evening before, usable at 24 h
   and 48 h (shelf life 70 h), oldest first, then salvaged as staff bread. When dough runs
   out, sales are cut: the data contains **censored demand**, as real data would.
-- **The "by eye" rule** (owner): the stock of good dough the chef wants for the next
-  service is the **average of the busiest day of each of the last 3 weeks, plus about 20
-  dough balls "for emergencies"**.
+- **The "by eye" rule** (owner): the good dough the chef wants for the next service is
+  the **best result of the same weekday in the last 3 weeks, plus about 20 dough balls
+  "for emergencies"** (e.g. last three Mondays 28, 35, 31 → 55), net of the good dough
+  left over.
 
 ## Alternatives considered
 
@@ -35,12 +36,16 @@ are qualitative and must be turned into numbers.
   data, because the chef could never make more than he had already sold.
 - **No buffer, +15% after a sold-out day** (first draft, an assumption): replaced by the
   owner's real rule, the fixed buffer of about 20 dough balls.
+- **Busiest day of each week (usually Saturday) + 20 for every day** (literal reading of
+  "average of the peaks"): Saturday-level stock on a Monday, ~4,300 dough balls a year to
+  staff bread. Not what the owner does.
+- **Average (not best) of the same weekday + 20**: ~26 sold-out days a year.
 
 ## Consequences
 
-- With the "by eye" rule the dough runs out on only about **8 days a year** (mostly
-  Saturdays), but about **4,300 dough balls a year** (18% of what is made) become staff
-  bread: roughly **590 € of dough + 240 € of lost margin** a year to beat in M6. The
-  model must cut the excess without causing more sold-out days.
+- With the "by eye" rule the dough runs out on about **10 days a year** (mostly Fridays
+  and Saturdays) and about **700 dough balls a year** (3.6% of what is made) become staff
+  bread: roughly **100 € of dough + 300 € of lost margin** a year to beat in M6. The
+  owner's rule is already good; the model must beat it on both sides.
 - The true demand is saved in `daily_demand.csv` for evaluation only: models must learn
   from `daily_sales.csv` and the calendar.

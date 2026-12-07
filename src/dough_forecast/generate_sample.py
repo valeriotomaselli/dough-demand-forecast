@@ -84,11 +84,10 @@ DOUGH_BALL = PreparedItem(
     salvage_use="bread or focaccia for the staff",
 )
 
-# Current "by eye" rule (owner): "the average of the highest peaks of the last 2-3 weeks".
-# Read literally: the busiest day of each of the last 3 weeks, averaged, is the stock
-# of good dough the chef wants for every service day.
+# Current "by eye" rule (owner): for tomorrow, the best result of the same weekday in the
+# last 3 weeks (e.g. the best of the last three Mondays)...
 BY_EYE_WEEKS = 3
-# ...plus about twenty dough balls "for emergencies" (owner)
+# ...plus about twenty dough balls "for emergencies"
 EMERGENCY_BUFFER = 20
 WARM_UP_DAYS = 21  # before there is enough history, the chef makes 10% over the base
 WARM_UP_MARGIN = 1.10
@@ -216,15 +215,17 @@ def build_demand(calendar: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
 
 def by_eye_target(sold_history: list[int], fallback: float) -> int:
     """Good dough the chef wants for the next service (the owner's current rule):
-    the average of the busiest day of each of the last BY_EYE_WEEKS weeks, plus
-    EMERGENCY_BUFFER dough balls."""
+    the maximum sold on the same weekday in the last BY_EYE_WEEKS weeks, plus
+    EMERGENCY_BUFFER dough balls.
+
+    ``sold_history`` ends with today; the next service is the day after, so the same
+    weekday is 7, 14 and 21 days before it.
+    """
     if len(sold_history) < max(WARM_UP_DAYS, 7 * BY_EYE_WEEKS):
         return _ceil(fallback * WARM_UP_MARGIN)
-    weeks = [
-        sold_history[len(sold_history) - 7 * (k + 1) : len(sold_history) - 7 * k]
-        for k in range(BY_EYE_WEEKS)
-    ]
-    return _ceil(np.mean([max(week) for week in weeks])) + EMERGENCY_BUFFER
+    tomorrow = len(sold_history)
+    same_weekday = [sold_history[tomorrow - 7 * k] for k in range(1, BY_EYE_WEEKS + 1)]
+    return max(same_weekday) + EMERGENCY_BUFFER
 
 
 def _ceil(value: float) -> int:

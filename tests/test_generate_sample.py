@@ -148,11 +148,14 @@ def test_rain_lowers_dine_in_and_raises_takeaway_in_the_data(data, calendar):
 # --- Dough: the "by eye" rule and the kitchen simulation ---------------------------------
 
 
-def test_by_eye_rule_averages_the_weekly_peaks_plus_twenty():
-    # three weeks whose busiest days are 80, 90 and 100 -> 90 + 20 for emergencies
-    weeks = [[30, 30, 35, 45, 70, peak, 60] for peak in (80, 90, 100)]
-    history = [sold for week in weeks for sold in week]
-    assert gs.by_eye_target(history, fallback=50) == 110
+def test_by_eye_rule_takes_the_best_same_weekday_plus_twenty():
+    # owner's example: the last three Mondays sold 28, 35 and 31 -> 35 + 20 = 55
+    # history ends on a Sunday, so tomorrow is a Monday (days 0, 7 and 14 are Mondays)
+    week = [None, 30, 35, 45, 75, 95, 70]  # Monday filled in below
+    history = []
+    for monday in (28, 35, 31):
+        history += [monday, *week[1:]]
+    assert gs.by_eye_target(history, fallback=50) == 55
 
 
 def test_by_eye_rule_uses_a_safe_default_at_the_start():
@@ -192,8 +195,8 @@ def test_by_eye_rarely_runs_out_mostly_on_saturdays(data):
     assert 2 <= log["sold_out"].sum() / 3 <= 20  # the +20 buffer makes sold-outs rare
 
 
-def test_by_eye_makes_a_lot_of_staff_bread(data):
-    # the price of the +20 buffer: many dough balls end their life as bread
+def test_by_eye_salvages_a_small_share_of_the_dough(data):
+    # dough is used at 24 h and 48 h; only what would reach 72 h becomes staff bread
     log = data["dough_log"]
     salvaged_share = log["salvaged"].sum() / log["made_for_next_day"].sum()
-    assert 0.15 <= salvaged_share <= 0.30
+    assert 0.01 <= salvaged_share <= 0.10
