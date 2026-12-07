@@ -18,3 +18,4 @@ if a decision changes, a new ADR supersedes the old one.
 | [0010](0010-dough-decision-rule.md) | Dough to make = forecast × quantile of real errors − good dough left; coverage chosen in the simulated kitchen | Accepted (modes: see 0011) |
 | [0011](0011-two-modes-coverage-by-simulation.md) | Two modes (staff bread / bin), coverage chosen in the simulated kitchen for both | Accepted |
 | [0012](0012-saved-forecasts-for-the-dashboard.md) | Honest forecasts saved in a CSV; the kitchen is simulated on the fly | Accepted |
+| [0013](0013-dough-made-before-or-after-the-service.md) | Dough made before or after the service, chosen by the restaurant; coverage chosen for each | Accepted |
