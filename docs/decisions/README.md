@@ -13,3 +13,5 @@ if a decision changes, a new ADR supersedes the old one.
 | [0005](0005-synthetic-data-assumptions.md) | Synthetic data: three years, calibrated volumes, censored sales, "by eye" rule | Accepted |
 | [0006](0006-evaluate-against-demand-and-sales.md) | Forecasts evaluated against both true demand and sales | Accepted |
 | [0007](0007-forecasters-as-plain-functions-and-backtest.md) | Forecasters are plain functions, tested day by day by a backtest | Accepted |
+| [0008](0008-poisson-model-and-gradient-boosting-challenger.md) | Poisson regression as main model, gradient boosting as challenger | Accepted |
+| [0009](0009-model-training-choices.md) | Per channel, no sold-out days, forecast weather, monthly refit | Accepted |
