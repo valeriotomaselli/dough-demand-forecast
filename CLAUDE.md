@@ -80,7 +80,7 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
 - [x] **M2 – Dati**: 3 anni (dic 2023 – nov 2026) sintetici ma coerenti: domanda per canale,
       vendite censurate, storico "a occhio", calendario (meteo reale, festività, ponti,
       partite ed eventi sintetici)
-- [ ] **M3 – Baseline**: previsioni semplici da battere (stesso giorno settimana scorsa,
+- [x] **M3 – Baseline**: previsioni semplici da battere (stesso giorno settimana scorsa,
       media mobile) e metriche
 - [ ] **M4 – Modello**: 2-3 alternative, confronto con la baseline (ADR)
 - [ ] **M5 – Decisione**: da domanda prevista a panetti da preparare (newsvendor con scorta)
