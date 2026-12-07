@@ -88,6 +88,7 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
 - [x] **M5 – Decisione**: da domanda prevista a panetti da preparare (previsione × quantile
       degli errori veri; copertura 99,5% scelta in cucina simulata, ADR 0010)
 - [ ] **M6 – Valutazione**: un anno simulato, euro persi + recuperati contro "a occhio"
+      (due modalità: 99,5% di default, "poco pane" 97,8% per chi non vuole fare pane)
 - [ ] **M7 – Dashboard e pubblicazione**: Streamlit, README, demo online, post
 
 ## Note per Claude
