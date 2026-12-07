@@ -74,9 +74,19 @@ def compare(
 
 
 def main() -> None:
-    table = compare()
+    from dough_forecast import models  # imported here: fitting models is slower
+
+    methods = {
+        **BASELINES,
+        "poisson": models.poisson_forecaster(),
+        "boosting": models.boosting_forecaster(),
+    }
+    table = compare(methods)
     print(f"Test year {data.TEST_START.date()} - {data.TEST_END.date()}")
     print(table.round(3).to_string())
+    print()
+    print("Effects learned by the Poisson model (1.00 = no effect, 0.70 = -30%):")
+    print(models.effects().filter(regex=r"^(?!C\()", axis=0).round(2).to_string())
 
 
 if __name__ == "__main__":

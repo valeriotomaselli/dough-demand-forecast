@@ -28,3 +28,15 @@ def daily_demand(data_dir: Path = SAMPLE_DIR) -> pd.Series:
     evaluate methods, never as an input to a forecast."""
     demand = pd.read_csv(data_dir / "daily_demand.csv", parse_dates=["date"])
     return demand.groupby("date")["demand"].sum().rename("demand")
+
+
+def daily_sales_by_channel(data_dir: Path = SAMPLE_DIR) -> pd.DataFrame:
+    """Pizzas sold per day, one column per channel (dine_in, takeaway)."""
+    sales = pd.read_csv(data_dir / "daily_sales.csv", parse_dates=["date"])
+    return sales.pivot(index="date", columns="channel", values="pizzas_sold")
+
+
+def sold_out_days(data_dir: Path = SAMPLE_DIR) -> pd.Series:
+    """True on the days the dough ran out (a real pizzeria knows them)."""
+    log = pd.read_csv(data_dir / "dough_log.csv", parse_dates=["date"])
+    return log.set_index("date")["sold_out"]
