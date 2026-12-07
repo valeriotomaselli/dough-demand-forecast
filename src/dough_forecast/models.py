@@ -124,3 +124,44 @@ def poisson_forecaster(calendar: pd.DataFrame | None = None) -> MonthlyRefitFore
 
 def boosting_forecaster(calendar: pd.DataFrame | None = None) -> MonthlyRefitForecaster:
     return MonthlyRefitForecaster("boosting", calendar)
+
+
+# --- The model behind "tomorrow for real" (M7, ADR 0015) ----------------------------------
+
+COEFFICIENTS_CSV = data.SAMPLE_DIR / "poisson_coefficients.csv"
+
+
+def final_models(until: pd.Timestamp = data.TEST_END) -> dict:
+    """The Poisson model of each channel fitted on every day until `until` (sold-out
+    days excluded), with the features known the evening before, like the forecasts."""
+    features = calendar_features(data.load_calendar(), weather="forecast")
+    channel_sales = data.daily_sales_by_channel()
+    sold_out = data.sold_out_days()
+    return {
+        channel: fit_poisson(training_frame(features, channel_sales[channel], sold_out, until))
+        for channel in CHANNELS
+    }
+
+
+def coefficient_table(fitted: dict) -> pd.DataFrame:
+    """One row per model term, one column per channel (log scale, as fitted)."""
+    return pd.DataFrame({channel: model.params for channel, model in fitted.items()}).rename_axis(
+        "term"
+    )
+
+
+def write_coefficients(path=COEFFICIENTS_CSV) -> pd.DataFrame:
+    """Save the coefficients: the dashboard forecasts any real day with them, without
+    statsmodels (ADR 0015)."""
+    table = coefficient_table(final_models())
+    table.to_csv(path, float_format="%.12g", lineterminator="\n")
+    return table
+
+
+def main() -> None:
+    table = write_coefficients()
+    print(f"wrote {len(table)} terms to {COEFFICIENTS_CSV}")
+
+
+if __name__ == "__main__":
+    main()

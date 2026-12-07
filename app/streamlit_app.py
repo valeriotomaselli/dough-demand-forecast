@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from texts import day_label, eur, integer, month_label, pct, signed, t
+from texts import day_label, decimal, eur, integer, month_label, pct, signed, t
 
 try:
     import dough_forecast  # noqa: F401  (installed by `uv sync`)
@@ -23,11 +23,13 @@ except ModuleNotFoundError:
     # (e.g. Streamlit Community Cloud): import the package straight from src/.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from dough_forecast import dashboard, data, decision, evaluation  # noqa: E402
+from dough_forecast import dashboard, data, decision, evaluation, real_day  # noqa: E402
 from dough_forecast.features import calendar_features  # noqa: E402
 
 RULE_COLOR = "#1C64F2"
 TRADITIONAL_COLOR = "#9CA3AF"
+# What the calendar tells about a real day (the other notes are the owner's answers)
+CALENDAR_NOTES = ("is_holiday", "is_bridge_day", "new_years_eve", "ferragosto", "valentines_day")
 
 st.set_page_config(page_title="Dough demand forecast", page_icon="🍕", layout="wide")
 
@@ -121,9 +123,107 @@ def forecast_metric(column, forecast: float, takeaway: float) -> None:
     column.caption(t(lang, "takeaway_part", n=integer(takeaway, lang)))
 
 
-# --- 1. Tonight: relive an evening of the test year --------------------------------------
+def show_decision(target: int, tomorrow_forecast: float, good_left: int, to_make: int) -> None:
+    st.subheader(t(lang, "step_todo"))
+    if to_make > 0:
+        st.success(t(lang, "make", n=to_make))
+    else:
+        st.success(t(lang, "make_none"))
+    st.caption(
+        t(
+            lang,
+            "make_why",
+            target=target,
+            forecast=integer(tomorrow_forecast, lang),
+            left=good_left,
+            n=to_make,
+        )
+    )
 
-with tab_tonight:
+
+@st.cache_resource(show_spinner=False)
+def coefficients() -> pd.DataFrame:
+    return real_day.load_coefficients()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def weather() -> pd.DataFrame | None:
+    """Open-Meteo's forecast, read at most once an hour for all visitors (ADR 0014)."""
+    return real_day.forecast_weather()
+
+
+def day_facts(column, day: pd.Timestamp, forecast: pd.DataFrame | None) -> real_day.DayFacts:
+    """The four answers for one day: weather prefilled from the forecast, events by hand."""
+    known = forecast is not None and day in forecast.index
+    if known:
+        row = forecast.loc[day]
+        column.caption(
+            t(
+                lang,
+                "weather_forecast",
+                mm=decimal(row["precipitation_mm"], lang),
+                temp=decimal(row["temp_min_c"], lang),
+            )
+        )
+    answers = {}
+    for name in ("rain", "very_cold", "evening_match", "city_event"):
+        prefilled = bool(row[name]) if known and name in ("rain", "very_cold") else False
+        answers[name] = column.checkbox(
+            t(lang, f"ask_{name}"), value=prefilled, key=f"{name}_{day.date()}"
+        )
+    return real_day.DayFacts(**answers)
+
+
+def real_view() -> None:
+    """Tomorrow for real (ADR 0014-0015): today's date, forecast weather, the owner's
+    answers and fridge."""
+    st.caption(t(lang, "real_intro"))
+    today = real_day.today_in_rome()
+    tomorrow = today + pd.Timedelta(days=1)
+    forecast = weather()
+    if forecast is None:
+        st.warning(t(lang, "weather_missing"))
+
+    columns = dict(zip((today, tomorrow), st.columns(2), strict=True))
+    slots, facts = {}, {}
+    for (day, column), step in zip(columns.items(), ("step_tonight", "step_tomorrow"), strict=True):
+        column.subheader(t(lang, step, date=day_label(day, lang)))
+        slots[day] = column.container()  # the forecast goes above the answers
+        facts[day] = day_facts(column, day, forecast)
+
+    st.subheader(t(lang, "step_fridge"))
+    if timing == "after":
+        fridge = {"good_left": st.number_input(t(lang, "fridge_good_input"), 0, 2000, 0)}
+    else:
+        now = st.number_input(t(lang, "fridge_now_input"), 0, 2000, 0)
+        last = st.number_input(t(lang, "fridge_last_input"), 0, int(now), 0)
+        fridge = {"fridge_now": int(now), "fridge_now_last_day": int(last)}
+    evening = real_day.real_evening(
+        today, facts, coefficients(), ratios, coverage, timing, **fridge
+    )
+
+    features = real_day.real_features(facts)
+    for day, takeaway, total in (
+        (today, evening.tonight_takeaway, evening.tonight_forecast),
+        (tomorrow, evening.tomorrow_takeaway, evening.tomorrow_forecast),
+    ):
+        forecast_metric(slots[day], total, takeaway)
+        notes = [k for k in dashboard.tomorrow_notes(features, day) if k in CALENDAR_NOTES]
+        if notes:
+            text = ", ".join(t(lang, f"note_{key}") for key in notes)
+            slots[day].caption(t(lang, "calendar_knows", notes=text))
+
+    if timing == "before":
+        st.markdown(t(lang, "fridge_tonight", n=evening.tonight_counted))
+        st.markdown(t(lang, "fridge_estimated", left=evening.good_left))
+        st.info(t(lang, "fridge_estimated_note"))
+    show_decision(evening.target, evening.tomorrow_forecast, evening.good_left, evening.to_make)
+    if forecast is not None:
+        st.caption(t(lang, "weather_credit"))
+
+
+def relive_view() -> None:
+    """An evening of the test year, and what happened the day after."""
     day = st.date_input(
         t(lang, "relive"),
         value=dashboard.DEFAULT_EVENING.date(),
@@ -156,21 +256,7 @@ with tab_tonight:
         st.markdown(t(lang, "fridge_estimated", left=evening.good_left))
         st.info(t(lang, "fridge_estimated_note"))
 
-    st.subheader(t(lang, "step_todo"))
-    if evening.to_make > 0:
-        st.success(t(lang, "make", n=evening.to_make))
-    else:
-        st.success(t(lang, "make_none"))
-    st.caption(
-        t(
-            lang,
-            "make_why",
-            target=evening.target,
-            forecast=integer(evening.tomorrow_forecast, lang),
-            left=evening.good_left,
-            n=evening.to_make,
-        )
-    )
+    show_decision(evening.target, evening.tomorrow_forecast, evening.good_left, evening.to_make)
 
     with st.expander(t(lang, "what_happened")):
         if evening.sold_out_tomorrow:
@@ -193,6 +279,23 @@ with tab_tonight:
                     available=evening.available_tomorrow,
                 )
             )
+
+
+# --- 1. Tonight: tomorrow for real, or relive an evening of the test year ----------------
+
+with tab_tonight:
+    view = st.radio(
+        t(lang, "view"),
+        ["real", "relive"],
+        format_func=lambda value: t(lang, f"view_{value}"),
+        horizontal=True,
+        key="view",
+        label_visibility="collapsed",
+    )
+    if view == "real":
+        real_view()
+    else:
+        relive_view()
 
 
 # --- 2. One year in euros: the rule against the traditional method -----------------------

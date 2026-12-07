@@ -37,6 +37,7 @@ uv run python -m dough_forecast.backtest   # forecasts vs baselines on the test 
 uv run python -m dough_forecast.decision   # choose the coverage on the training period
 uv run python -m dough_forecast.decision --write-forecasts   # recompute the saved forecasts
 uv run python -m dough_forecast.evaluation # one year in euros vs "by eye", modes and timings
+uv run python -m dough_forecast.models     # refit the coefficients for "tomorrow for real"
 uv run streamlit run app/streamlit_app.py  # the dashboard, at http://localhost:8501
 ```
 

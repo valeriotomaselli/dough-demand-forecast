@@ -19,3 +19,5 @@ if a decision changes, a new ADR supersedes the old one.
 | [0011](0011-two-modes-coverage-by-simulation.md) | Two modes (staff bread / bin), coverage chosen in the simulated kitchen for both | Accepted |
 | [0012](0012-saved-forecasts-for-the-dashboard.md) | Honest forecasts saved in a CSV; the kitchen is simulated on the fly | Accepted |
 | [0013](0013-dough-made-before-or-after-the-service.md) | Dough made before or after the service, chosen by the restaurant; coverage chosen for each | Accepted |
+| [0014](0014-weather-forecast-from-open-meteo.md) | Tomorrow's weather from Open-Meteo, the owner's answers as fallback | Accepted |
+| [0015](0015-saved-coefficients-for-tomorrow.md) | "Tomorrow for real" forecast with saved Poisson coefficients, no statsmodels online | Accepted |

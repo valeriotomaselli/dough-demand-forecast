@@ -35,7 +35,28 @@ TEXTS = {
         "tab_tonight": "Stasera",
         "tab_year": "Un anno in euro",
         "tab_risk": "Quanto rischio?",
-        "relive": "Rivivi una sera dell'anno di prova",
+        "view": "Cosa vuoi vedere?",
+        "view_real": "Domani vero",
+        "view_relive": "Rivivi una sera dell'anno di prova",
+        "real_intro": (
+            "Oggi e domani veri per la pizzeria di esempio a Roma: calendario vero, meteo "
+            "previsto. I numeri sono quelli del locale di esempio: per il tuo servono i "
+            "tuoi dati."
+        ),
+        "weather_forecast": "Meteo previsto: {mm} mm di pioggia, minima {temp} °C.",
+        "weather_missing": (
+            "Previsione meteo non disponibile in questo momento: indica tu pioggia e freddo."
+        ),
+        "weather_credit": "Meteo: Open-Meteo.com (CC BY 4.0).",
+        "ask_rain": "Pioggia (almeno 2 mm)",
+        "ask_very_cold": "Molto freddo (minima fino a 2 °C)",
+        "ask_evening_match": "Partita importante la sera (dalle 20)",
+        "ask_city_event": "Evento che blocca la città",
+        "calendar_knows": "Calendario: {notes}.",
+        "fridge_good_input": "Panetti buoni per domani, contati dopo il servizio",
+        "fridge_now_input": "Panetti in frigo adesso",
+        "fridge_last_input": "di cui fatti 2 giorni fa (stasera è il loro ultimo servizio)",
+        "relive": "La sera da rivivere",
         "relive_help": "Dicembre 2025 – novembre 2026: l'anno su cui la regola è valutata.",
         "step_tonight": "1. Stasera, {date}",
         "step_tomorrow": "2. Domani, {date}",
@@ -148,7 +169,26 @@ TEXTS = {
         "tab_tonight": "Tonight",
         "tab_year": "One year in euros",
         "tab_risk": "How much risk?",
-        "relive": "Relive an evening of the test year",
+        "view": "What do you want to see?",
+        "view_real": "Tomorrow for real",
+        "view_relive": "Relive an evening of the test year",
+        "real_intro": (
+            "Today and tomorrow for real for the example pizzeria in Rome: real calendar, "
+            "forecast weather. The numbers are the example restaurant's: yours need your "
+            "own data."
+        ),
+        "weather_forecast": "Weather forecast: {mm} mm of rain, minimum {temp} °C.",
+        "weather_missing": "No weather forecast right now: tell the model about rain and cold.",
+        "weather_credit": "Weather: Open-Meteo.com (CC BY 4.0).",
+        "ask_rain": "Rain (at least 2 mm)",
+        "ask_very_cold": "Very cold (minimum 2 °C or less)",
+        "ask_evening_match": "Big evening match (from 20:00)",
+        "ask_city_event": "An event blocks the city",
+        "calendar_knows": "Calendar: {notes}.",
+        "fridge_good_input": "Good dough balls for tomorrow, counted after the service",
+        "fridge_now_input": "Dough balls in the fridge now",
+        "fridge_last_input": "of which made 2 days ago (tonight is their last service)",
+        "relive": "The evening to relive",
         "relive_help": "December 2025 – November 2026: the year the rule is evaluated on.",
         "step_tonight": "1. Tonight, {date}",
         "step_tomorrow": "2. Tomorrow, {date}",
@@ -262,6 +302,10 @@ def _number(value: float, decimals: int, lang: str) -> str:
     if lang == "it":  # 1.234,5
         text = text.replace(",", "_").replace(".", ",").replace("_", ".")
     return text
+
+
+def decimal(value: float, lang: str, decimals: int = 1) -> str:
+    return _number(value, decimals, lang)
 
 
 def integer(value: float, lang: str) -> str:
