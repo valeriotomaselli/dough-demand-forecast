@@ -26,13 +26,15 @@ from the [`holidays`](https://pypi.org/project/holidays/) library.
 
 ## Tech stack
 
-Python 3.12 (uv) · pandas · DuckDB · Streamlit · pytest · ruff
+Python 3.12 (uv) · pandas · DuckDB · statsmodels · scikit-learn · Streamlit · pytest · ruff
 
 ## Run locally
 
 ```bash
 uv sync          # install Python 3.12 and the dependencies
 uv run pytest    # run the tests
+uv run python -m dough_forecast.backtest   # forecasts vs baselines on the test year
+uv run python -m dough_forecast.decision   # dough rule vs "by eye" in the simulated kitchen
 ```
 
 ## License
