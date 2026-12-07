@@ -14,6 +14,7 @@ Run it with::
     uv run python -m dough_forecast.generate_sample
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -255,15 +256,28 @@ def _ceil(value: float) -> int:
     return int(np.ceil(round(value, 6)))
 
 
+# A dough policy: given tomorrow's date and the pizzas sold so far (ending with today),
+# how much good dough the chef wants for tomorrow's service (M5: any rule can be plugged in)
+Policy = Callable[[pd.Timestamp, list[int]], int]
+
+
+def by_eye_policy(tomorrow: pd.Timestamp, sold_history: list[int]) -> int:
+    return by_eye_target(sold_history, base_pizzas(tomorrow))
+
+
 def simulate_dough(
-    calendar: pd.DataFrame, demand: pd.DataFrame, item: PreparedItem = DOUGH_BALL
+    calendar: pd.DataFrame,
+    demand: pd.DataFrame,
+    item: PreparedItem = DOUGH_BALL,
+    policy: Policy = by_eye_policy,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Simulate the kitchen day by day.
 
-    Each evening the chef makes the dough for the next day (lead time 24 h), net of the
-    good dough left over. Dough is used oldest first; a batch can be used on the service
-    days while its age is within the shelf life (24 h and 48 h, not 72 h), then it is
-    salvaged. When the dough runs out, sales stop: both channels lose the same share.
+    Each evening the chef makes the dough for the next day (lead time 24 h): the good
+    dough the `policy` wants for tomorrow, net of the good dough left over. Dough is used
+    oldest first; a batch can be used on the service days while its age is within the
+    shelf life (24 h and 48 h, not 72 h), then it is salvaged. When the dough runs out,
+    sales stop: both channels lose the same share.
     """
     max_age_days = item.shelf_life_hours // 24  # service days a batch can be used
     lead_days = item.lead_time_hours // 24
@@ -297,7 +311,7 @@ def simulate_dough(
         # 3. evening: make tomorrow's dough, net of the good dough left for tomorrow
         if i + lead_days < len(dates):
             tomorrow = pd.Timestamp(dates[i + lead_days])
-            target = by_eye_target(sold_history, base_pizzas(tomorrow))
+            target = policy(tomorrow, sold_history)
             left_for_tomorrow = sum(
                 left for made, left in batches if (i + lead_days) - made <= max_age_days
             )
