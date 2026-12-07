@@ -15,4 +15,6 @@ if a decision changes, a new ADR supersedes the old one.
 | [0007](0007-forecasters-as-plain-functions-and-backtest.md) | Forecasters are plain functions, tested day by day by a backtest | Accepted |
 | [0008](0008-poisson-model-and-gradient-boosting-challenger.md) | Poisson regression as main model, gradient boosting as challenger | Accepted |
 | [0009](0009-model-training-choices.md) | Per channel, no sold-out days, forecast weather, monthly refit | Accepted |
-| [0010](0010-dough-decision-rule.md) | Dough to make = forecast × quantile of real errors − good dough left; coverage chosen in the simulated kitchen | Accepted |
+| [0010](0010-dough-decision-rule.md) | Dough to make = forecast × quantile of real errors − good dough left; coverage chosen in the simulated kitchen | Accepted (modes: see 0011) |
+| [0011](0011-two-modes-coverage-by-simulation.md) | Two modes (staff bread / bin), coverage chosen in the simulated kitchen for both | Accepted |
+| [0012](0012-saved-forecasts-for-the-dashboard.md) | Honest forecasts saved in a CSV; the kitchen is simulated on the fly | Accepted |

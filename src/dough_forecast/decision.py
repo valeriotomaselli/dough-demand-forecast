@@ -1,4 +1,4 @@
-"""From forecast to dough balls (M5, ADR 0010).
+"""From forecast to dough balls (M5-M6, ADR 0010-0012).
 
 Each evening: target = Poisson forecast for tomorrow × a high quantile of the model's
 real past errors (sales / forecast, last 12 months, sold-out days left out); dough to
@@ -9,10 +9,17 @@ training period. The one-day newsvendor formula (lost margin vs half the cost of
 salvaged ball) gives 97.8%, but it treats every extra ball as lost, while dough left
 tomorrow is used the day after (48 h): covering more is cheaper than it says.
 
+Two modes (ADR 0011), by what happens to leftover dough: "bread" (staff bread, half its
+cost is lost) or "bin" (thrown away: full cost, plus optional work and disposal).
+
 Run it with::
 
-    uv run python -m dough_forecast.decision
+    uv run python -m dough_forecast.decision                    # uses the saved forecasts
+    uv run python -m dough_forecast.decision --write-forecasts  # recompute them (~20 s)
 """
+
+import sys
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -30,6 +37,30 @@ SALVAGE_LOSS_SHARE = 0.50  # a dough ball turned into staff bread is worth half 
 COST_SHORT = LOST_SALE_SHARE * PIZZA_MARGIN  # ≈ 3.08 € per missing dough ball
 COST_OVER = SALVAGE_LOSS_SHARE * gs.DOUGH_BALL.unit_cost  # ≈ 0.07 € per salvaged ball
 
+MODES = ("bread", "bin")
+
+
+@dataclass(frozen=True)
+class Costs:
+    """What a missing and a leftover dough ball cost, in euros."""
+
+    mode: str
+    short: float
+    over: float
+
+
+def mode_costs(mode: str = "bread", extra_cost_eur: float = 0.0) -> Costs:
+    """ "bread": leftover dough becomes staff bread, half its cost is lost.
+    "bin": it is thrown away: its full cost, plus `extra_cost_eur` (work, disposal)."""
+    if mode == "bread":
+        return Costs(mode, COST_SHORT, COST_OVER)
+    if mode == "bin":
+        return Costs(mode, COST_SHORT, gs.DOUGH_BALL.unit_cost + extra_cost_eur)
+    raise ValueError(f"unknown mode {mode!r}, expected one of {MODES}")
+
+
+BREAD = mode_costs("bread")
+
 # --- The rule -----------------------------------------------------------------------------
 
 ERROR_WINDOW_DAYS = 365  # the model's errors of the last 12 months
@@ -43,7 +74,8 @@ def critical_ratio(cost_short: float = COST_SHORT, cost_over: float = COST_OVER)
 
 
 NEWSVENDOR_COVERAGE = critical_ratio()  # ≈ 0.978, one-day formula: too low here
-# Chosen by the kitchen simulation on the training period (Jan-Nov 2025), ADR 0010
+# Chosen by the kitchen simulation on the training period (Jan-Nov 2025), ADR 0010-0011:
+# the cheapest coverage in both modes
 COVERAGE = 0.995
 
 
@@ -77,6 +109,22 @@ def honest_forecasts(
     return backtest.run(forecaster, data.daily_sales(), data.load_calendar(), start, end)
 
 
+FORECASTS_CSV = data.SAMPLE_DIR / "forecasts.csv"
+
+
+def write_forecasts(path=FORECASTS_CSV) -> pd.Series:
+    """Save the honest forecasts (ADR 0012): the dashboard reads them instead of
+    fitting models, and the kitchen is simulated on the fly."""
+    forecasts = honest_forecasts()
+    forecasts.rename_axis("date").round(6).to_csv(path, lineterminator="\n")
+    return forecasts
+
+
+def load_forecasts(path=FORECASTS_CSV) -> pd.Series:
+    frame = pd.read_csv(path, parse_dates=["date"], index_col="date")
+    return frame["forecast"]
+
+
 def forecast_ratios(forecasts: pd.Series) -> pd.Series:
     """Sales / forecast on the days the dough did not run out (elsewhere sales are not
     the demand, ADR 0009): 1.10 means "10% more than forecast"."""
@@ -107,7 +155,8 @@ def forecast_policy(
 
 def simulate(policy: gs.Policy) -> pd.DataFrame:
     """The M2 kitchen on the same true demand, with another dough rule. Returns the
-    daily dough log (available, used, sold_out, salvaged, made_for_next_day, demand)."""
+    daily dough log (available, used, sold_out, salvaged, good_left_for_next_day,
+    expiring_next_day, made_for_next_day, demand)."""
     calendar = data.load_calendar().reset_index()
     demand = pd.read_csv(data.SAMPLE_DIR / "daily_demand.csv", parse_dates=["date"])
     log, _ = gs.simulate_dough(calendar, demand, policy=policy)
@@ -120,18 +169,20 @@ def kitchen_costs(
     log: pd.DataFrame,
     start: pd.Timestamp = data.TEST_START,
     end: pd.Timestamp = data.TEST_END,
+    costs: Costs = BREAD,
 ) -> dict[str, float]:
-    """Sold-out days, salvaged dough balls and the euros they cost in the period."""
+    """Sold-out days, leftover dough balls (to staff bread or to the bin, by mode) and
+    the euros they cost in the period."""
     period = log.loc[start:end]
     missing = (period["demand"] - period["used"]).clip(lower=0).sum()
-    salvaged = period["salvaged"].sum()
+    leftover = period["salvaged"].sum()
     return {
         "sold_out_days": int(period["sold_out"].sum()),
         "missing_pizzas": int(missing),
-        "salvaged_balls": int(salvaged),
-        "lost_margin_eur": float(missing * COST_SHORT),
-        "salvage_cost_eur": float(salvaged * COST_OVER),
-        "total_cost_eur": float(missing * COST_SHORT + salvaged * COST_OVER),
+        "leftover_balls": int(leftover),
+        "lost_margin_eur": float(missing * costs.short),
+        "leftover_cost_eur": float(leftover * costs.over),
+        "total_cost_eur": float(missing * costs.short + leftover * costs.over),
     }
 
 
@@ -141,12 +192,13 @@ def coverage_costs(
     coverages: list[float],
     start: pd.Timestamp,
     end: pd.Timestamp,
+    costs: Costs = BREAD,
 ) -> pd.DataFrame:
     """Kitchen costs in [start, end] for each coverage (ADR 0010: how COVERAGE was chosen)."""
     rows = {}
     for coverage in coverages:
         log = simulate(forecast_policy(forecasts, ratios, coverage, start))
-        rows[round(coverage, 4)] = kitchen_costs(log, start, end)
+        rows[round(coverage, 4)] = kitchen_costs(log, start, end, costs)
     return pd.DataFrame(rows).T.rename_axis("coverage")
 
 
@@ -156,22 +208,22 @@ CHECK_END = data.TEST_START - pd.Timedelta(days=1)
 CHECK_COVERAGES = [0.90, 0.95, round(NEWSVENDOR_COVERAGE, 4), 0.99, 0.995, 0.998, 1.0]
 
 
+def choose_coverage(forecasts: pd.Series, ratios: pd.Series, costs: Costs = BREAD) -> float:
+    """The cheapest coverage on the training period, never on the test year (ADR 0011)."""
+    check = coverage_costs(forecasts, ratios, CHECK_COVERAGES, CHECK_START, CHECK_END, costs)
+    return float(check["total_cost_eur"].idxmin())
+
+
 def main() -> None:
-    forecasts = honest_forecasts()
+    forecasts = write_forecasts() if "--write-forecasts" in sys.argv else load_forecasts()
     ratios = forecast_ratios(forecasts)
-    print(
-        f"One-day newsvendor coverage: {NEWSVENDOR_COVERAGE:.3f} "
-        f"({COST_SHORT:.2f} EUR short vs {COST_OVER:.3f} EUR over); chosen: {COVERAGE}"
-    )
-    print()
-    print(f"Check on the training period {CHECK_START.date()} - {CHECK_END.date()}:")
-    check = coverage_costs(forecasts, ratios, CHECK_COVERAGES, CHECK_START, CHECK_END)
-    print(check.round(1).to_string())
-    print()
-    print(f"Test year {data.TEST_START.date()} - {data.TEST_END.date()}:")
-    by_eye = kitchen_costs(simulate(gs.by_eye_policy))
-    model = kitchen_costs(simulate(forecast_policy(forecasts, ratios)))
-    print(pd.DataFrame({"by_eye": by_eye, "forecast_rule": model}).round(1).to_string())
+    for mode in MODES:
+        costs = mode_costs(mode)
+        print(f"Mode {mode!r}: {costs.short:.2f} EUR short vs {costs.over:.3f} EUR leftover")
+        print(f"Check on the training period {CHECK_START.date()} - {CHECK_END.date()}:")
+        check = coverage_costs(forecasts, ratios, CHECK_COVERAGES, CHECK_START, CHECK_END, costs)
+        print(check.round(1).to_string())
+        print()
 
 
 if __name__ == "__main__":

@@ -34,7 +34,9 @@ Python 3.12 (uv) · pandas · DuckDB · statsmodels · scikit-learn · Streamlit
 uv sync          # install Python 3.12 and the dependencies
 uv run pytest    # run the tests
 uv run python -m dough_forecast.backtest   # forecasts vs baselines on the test year
-uv run python -m dough_forecast.decision   # dough rule vs "by eye" in the simulated kitchen
+uv run python -m dough_forecast.decision   # choose the coverage on the training period
+uv run python -m dough_forecast.decision --write-forecasts   # recompute the saved forecasts
+uv run python -m dough_forecast.evaluation # one year in euros vs "by eye", both modes
 ```
 
 ## License

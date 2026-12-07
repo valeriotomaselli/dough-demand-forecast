@@ -1,6 +1,6 @@
 # 0010 — Dough decision: forecast × quantile of real errors, coverage chosen in the simulated kitchen
 
-- **Status:** Accepted
+- **Status:** Accepted; the modes are superseded by [ADR 0011](0011-two-modes-coverage-by-simulation.md)
 - **Date:** 2026-12-07
 
 ## Context
