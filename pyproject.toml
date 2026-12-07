@@ -5,7 +5,11 @@ description = "Forecast daily demand and decide how many dough balls (or any pre
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "holidays>=0.110",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
