@@ -34,7 +34,7 @@ Pubblico del README: titolari e pizzaioli, recruiter, potenziali clienti.
 
 ## Stack
 
-Python 3.12 (uv) · pandas · DuckDB · statsmodels / scikit-learn (da decidere in M4) ·
+Python 3.12 (uv) · pandas · DuckDB · statsmodels (Poisson) · scikit-learn (boosting) ·
 Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Open-Meteo (meteo)
 
 ## Regole di dominio (verificale nei test)
@@ -49,7 +49,8 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
 - Il **60%** dei clienti rimasti senza pizza resta e ordina altro (antipasti, primi,
   secondi, fritti); il **40%** è vendita persa.
 - Costo di un panetto che manca ≈ 0,40 × margine medio di una pizza (≈ 7,70 € nel
-  progetto 1) ≈ **3 €**. Costo di un panetto in più: basso (qualità, poi recupero).
+  progetto 1) ≈ **3 €**. Costo di un panetto in più: basso. A 48 h vale quanto a 24 h
+  (il cliente non se ne accorge); a pane per il personale vale **mezzo costo** (≈ 0,07 €).
 
 **Domanda (pizzeria a Roma, stessi volumi del progetto 1 nell'ultimo anno)**
 - Asporto in un giorno normale: **5-10%** delle pizze.
@@ -84,8 +85,11 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
 - [x] **M3 – Baseline**: previsioni semplici da battere (stesso giorno settimana scorsa,
       media mobile) e metriche
 - [x] **M4 – Modello**: 2-3 alternative, confronto con la baseline (ADR)
-- [ ] **M5 – Decisione**: da domanda prevista a panetti da preparare (newsvendor con scorta)
+- [x] **M5 – Decisione**: da domanda prevista a panetti da preparare (previsione × quantile
+      degli errori veri; copertura 99,5% scelta in cucina simulata, ADR 0010)
 - [ ] **M6 – Valutazione**: un anno simulato, euro persi + recuperati contro "a occhio"
+      (modalità secondo l'uso dell'avanzo: fa pane → B, 99,5%; lo butta → A, formula a
+      costo pieno ≈ 95,7%)
 - [ ] **M7 – Dashboard e pubblicazione**: Streamlit, README, demo online, post
 
 ## Note per Claude
