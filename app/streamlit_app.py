@@ -28,6 +28,9 @@ from dough_forecast.features import calendar_features  # noqa: E402
 
 RULE_COLOR = "#1C64F2"
 TRADITIONAL_COLOR = "#9CA3AF"
+# Charts read, not explored: no toolbar, and on a phone a finger scrolls the page
+# instead of zooming the chart
+CHART_CONFIG = {"displayModeBar": False}
 # What the calendar tells about a real day (the other notes are the owner's answers)
 CALENDAR_NOTES = ("is_holiday", "is_bridge_day", "new_years_eve", "ferragosto", "valentines_day")
 
@@ -89,7 +92,7 @@ if mode == "bin":
     )
 costs = decision.mode_costs(mode, extra_cost)
 
-with st.spinner():
+with st.spinner(t(lang, "loading")):
     logs = kitchen(timing)
 curve = evaluation.curve_from_logs(logs["test"], costs)
 chosen = decision.cheapest_on_training(logs["training"], costs)
@@ -113,9 +116,16 @@ traditional_log = logs["traditional"]
 
 st.title(t(lang, "title"))
 st.caption(t(lang, "subtitle"))
+st.caption(t(lang, "settings_hint"))
 tab_tonight, tab_year, tab_risk = st.tabs(
     [t(lang, "tab_tonight"), t(lang, "tab_year"), t(lang, "tab_risk")]
 )
+
+
+def show_chart(figure: go.Figure) -> None:
+    figure.update_xaxes(fixedrange=True)
+    figure.update_yaxes(fixedrange=True)
+    st.plotly_chart(figure, width="stretch", config=CHART_CONFIG)
 
 
 def forecast_metric(column, forecast: float, takeaway: float) -> None:
@@ -348,7 +358,7 @@ with tab_year:
         legend={"orientation": "h", "y": -0.25},
         margin={"t": 30},
     )
-    st.plotly_chart(figure, width="stretch")
+    show_chart(figure)
 
 
 # --- 3. How much risk: the trade-off behind the slider ------------------------------------
@@ -391,5 +401,5 @@ with tab_risk:
         legend={"orientation": "h", "y": -0.25},
         margin={"t": 30},
     )
-    st.plotly_chart(figure, width="stretch")
+    show_chart(figure)
     st.caption(t(lang, "risk_caption"))
