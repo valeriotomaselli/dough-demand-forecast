@@ -10,6 +10,11 @@ TEXTS = {
             "Previsione delle pizze e panetti da preparare per una pizzeria a Roma. "
             "Dati di esempio sintetici, meteo reale."
         ),
+        "settings_hint": (
+            "Quando fai l'impasto, cosa fai di quello avanzato e quanto rischio accetti: "
+            "si cambiano nella barra laterale (sul telefono: » in alto a sinistra)."
+        ),
+        "loading": "Preparo un anno di cucina simulata: solo alla prima apertura, qualche secondo…",
         "sidebar_header": "Il tuo locale",
         "timing": "Quando fai l'impasto?",
         "timing_after": "Dopo il servizio",
@@ -144,6 +149,11 @@ TEXTS = {
             "Pizza forecast and dough balls to make for a pizzeria in Rome. "
             "Synthetic sample data, real weather."
         ),
+        "settings_hint": (
+            "When you make the dough, what happens to the leftovers and how much risk you "
+            "accept: change them in the sidebar (on a phone: » at the top left)."
+        ),
+        "loading": "Simulating one year of kitchen: only at the first visit, a few seconds…",
         "sidebar_header": "Your restaurant",
         "timing": "When do you make the dough?",
         "timing_after": "After the service",
