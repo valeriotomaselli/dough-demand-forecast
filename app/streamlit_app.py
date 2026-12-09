@@ -33,6 +33,7 @@ TRADITIONAL_COLOR = "#9CA3AF"
 CHART_CONFIG = {"displayModeBar": False}
 # What the calendar tells about a real day (the other notes are the owner's answers)
 CALENDAR_NOTES = ("is_holiday", "is_bridge_day", "new_years_eve", "ferragosto", "valentines_day")
+LANGUAGES = ("it", "en")
 
 st.set_page_config(page_title="Dough demand forecast", page_icon="🍕", layout="wide")
 
@@ -68,18 +69,44 @@ table, ratios, features = inputs()
 
 lang = st.sidebar.radio(
     "Lingua / Language",
-    ["it", "en"],
+    list(LANGUAGES),
     format_func={"it": "Italiano", "en": "English"}.get,
     horizontal=True,
 )
+
+
+def remembered(widget, name: str, default, *args, **kwargs):
+    """`widget(*args, **kwargs)` whose answer survives a change of language.
+
+    A translated label or option makes a new widget for Streamlit, back at its default
+    (and a widget with a fixed key keeps its value but shows the old option's text, so
+    nothing looks selected). So each language gets its own widget, "<name>_<lang>",
+    started from the owner's last answer, which is kept as "chosen_<name>"."""
+    key = f"{name}_{lang}"
+    for other in LANGUAGES:
+        if other != lang:
+            st.session_state.pop(f"{name}_{other}", None)
+    if key not in st.session_state:
+        st.session_state[key] = st.session_state.get(f"chosen_{name}", default)
+    answer = widget(*args, key=key, **kwargs)
+    st.session_state[f"chosen_{name}"] = answer
+    return answer
+
+
 st.sidebar.header(t(lang, "sidebar_header"))
-timing = st.sidebar.radio(
+timing = remembered(
+    st.sidebar.radio,
+    "timing",
+    "after",
     t(lang, "timing"),
     ["after", "before"],
     format_func=lambda value: t(lang, f"timing_{value}"),
     help=t(lang, "timing_help"),
 )
-mode = st.sidebar.radio(
+mode = remembered(
+    st.sidebar.radio,
+    "mode",
+    decision.MODES[0],
     t(lang, "mode"),
     list(decision.MODES),
     format_func=lambda value: t(lang, f"mode_{value}"),
@@ -87,8 +114,14 @@ mode = st.sidebar.radio(
 )
 extra_cost = 0.0
 if mode == "bin":
-    extra_cost = st.sidebar.number_input(
-        t(lang, "extra_cost"), min_value=0.0, max_value=2.0, value=0.0, step=0.05
+    extra_cost = remembered(
+        st.sidebar.number_input,
+        "extra_cost",
+        0.0,
+        t(lang, "extra_cost"),
+        min_value=0.0,
+        max_value=2.0,
+        step=0.05,
     )
 costs = decision.mode_costs(mode, extra_cost)
 
@@ -96,14 +129,15 @@ with st.spinner(t(lang, "loading")):
     logs = kitchen(timing)
 curve = evaluation.curve_from_logs(logs["test"], costs)
 chosen = decision.cheapest_on_training(logs["training"], costs)
-days = st.sidebar.slider(
+days = remembered(
+    st.sidebar.slider,
+    # a new slider, back at the rule's choice, when the habits change
+    f"days_{timing}_{mode}_{extra_cost}",
+    int(curve.loc[chosen, "sold_out_days"]),
     t(lang, "days"),
     min_value=0,
     max_value=int(curve["sold_out_days"].max()),
-    value=int(curve.loc[chosen, "sold_out_days"]),
     help=t(lang, "days_help"),
-    # a new slider (with the rule's choice) when the habits change
-    key=f"days_{timing}_{mode}_{extra_cost}",
 )
 coverage = evaluation.coverage_for_slider(curve, days, chosen)
 st.sidebar.caption(t(lang, "coverage_caption", coverage=pct(coverage, lang)))
@@ -178,8 +212,8 @@ def day_facts(column, day: pd.Timestamp, forecast: pd.DataFrame | None) -> real_
     answers = {}
     for name in ("rain", "very_cold", "evening_match", "city_event"):
         prefilled = bool(row[name]) if known and name in ("rain", "very_cold") else False
-        answers[name] = column.checkbox(
-            t(lang, f"ask_{name}"), value=prefilled, key=f"{name}_{day.date()}"
+        answers[name] = remembered(
+            column.checkbox, f"{name}_{day.date()}", prefilled, t(lang, f"ask_{name}")
         )
     return real_day.DayFacts(**answers)
 
@@ -203,10 +237,16 @@ def real_view() -> None:
 
     st.subheader(t(lang, "step_fridge"))
     if timing == "after":
-        fridge = {"good_left": st.number_input(t(lang, "fridge_good_input"), 0, 2000, 0)}
+        good_left = remembered(
+            st.number_input, "good_left", 0, t(lang, "fridge_good_input"), 0, 2000
+        )
+        fridge = {"good_left": int(good_left)}
     else:
-        now = st.number_input(t(lang, "fridge_now_input"), 0, 2000, 0)
-        last = st.number_input(t(lang, "fridge_last_input"), 0, int(now), 0)
+        now = remembered(st.number_input, "fridge_now", 0, t(lang, "fridge_now_input"), 0, 2000)
+        # its maximum is the dough now: a new box, back at 0, when that changes
+        last = remembered(
+            st.number_input, f"fridge_last_{now}", 0, t(lang, "fridge_last_input"), 0, int(now)
+        )
         fridge = {"fridge_now": int(now), "fridge_now_last_day": int(last)}
     evening = real_day.real_evening(
         today, facts, coefficients(), ratios, coverage, timing, **fridge
@@ -234,9 +274,11 @@ def real_view() -> None:
 
 def relive_view() -> None:
     """An evening of the test year, and what happened the day after."""
-    day = st.date_input(
+    day = remembered(
+        st.date_input,
+        "relive",
+        dashboard.DEFAULT_EVENING.date(),
         t(lang, "relive"),
-        value=dashboard.DEFAULT_EVENING.date(),
         min_value=data.TEST_START.date(),
         max_value=dashboard.LAST_EVENING.date(),
         help=t(lang, "relive_help"),
@@ -294,12 +336,14 @@ def relive_view() -> None:
 # --- 1. Tonight: tomorrow for real, or relive an evening of the test year ----------------
 
 with tab_tonight:
-    view = st.radio(
+    view = remembered(
+        st.radio,
+        "view",
+        "real",
         t(lang, "view"),
         ["real", "relive"],
         format_func=lambda value: t(lang, f"view_{value}"),
         horizontal=True,
-        key="view",
         label_visibility="collapsed",
     )
     if view == "real":
