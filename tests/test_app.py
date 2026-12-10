@@ -47,12 +47,12 @@ def run_app(lang: str = "it", view: str = "relive") -> AppTest:
     if lang != "it":
         app.sidebar.radio[0].set_value(lang).run()
     if view != "real":
-        app.radio(key="view").set_value(view).run()
+        app.radio(key=f"view_{lang}").set_value(view).run()
     return app
 
 
-def checked(app: AppTest, name: str, day: pd.Timestamp) -> bool:
-    return app.checkbox(key=f"{name}_{day.date()}").value
+def checked(app: AppTest, name: str, day: pd.Timestamp, lang: str = "it") -> bool:
+    return app.checkbox(key=f"{name}_{day.date()}_{lang}").value
 
 
 def year_metrics(app: AppTest) -> dict[str, str]:
@@ -70,7 +70,7 @@ def test_app_runs_without_errors(lang, view):
 
 def test_tomorrow_for_real_opens_first():
     app = AppTest.from_file(str(APP), default_timeout=120).run()
-    assert app.radio(key="view").value == "real"
+    assert app.radio(key="view_it").value == "real"
 
 
 def test_the_weather_forecast_fills_rain_and_cold():
@@ -112,7 +112,7 @@ def test_an_evening_match_changes_tomorrow_s_forecast():
     # dine-in -30%, takeaway +25%: the answer reaches the model
     app = run_app(view="real")
     before = app.tabs[0].metric[1].value
-    app.checkbox(key=f"evening_match_{TOMORROW.date()}").check().run()
+    app.checkbox(key=f"evening_match_{TOMORROW.date()}_it").check().run()
     assert app.tabs[0].metric[1].value != before
 
 
@@ -165,6 +165,42 @@ def test_dough_made_before_the_service_shows_an_estimated_fridge():
     app.sidebar.radio[1].set_value("before").run()
     assert not app.exception
     assert app.tabs[0].info[0].value == TEXTS["it"]["fridge_estimated_note"]
+
+
+def test_changing_language_keeps_the_owner_s_choices():
+    app = run_app()  # relive an evening
+    app.sidebar.radio[1].set_value("before").run()
+    app.sidebar.radio[2].set_value("bin").run()
+    app.sidebar.number_input[0].set_value(0.30).run()  # extra cost to throw dough away
+    app.sidebar.slider[0].set_value(0).run()
+    app.date_input[0].set_value(pd.Timestamp("2026-07-17").date()).run()
+    choices = ["before", "bin", 0.30, 0, pd.Timestamp("2026-07-17").date()]
+    italian = app.success[0].value
+
+    app.sidebar.radio[0].set_value("en").run()
+    assert not app.exception
+    widgets = [
+        app.sidebar.radio[1],
+        app.sidebar.radio[2],
+        app.sidebar.number_input[0],
+        app.sidebar.slider[0],
+        app.date_input[0],
+    ]
+    assert [w.value for w in widgets] == choices
+    assert app.radio(key="view_en").value == "relive"
+    # the same evening and dough, only in English
+    assert italian.split("**")[1].split()[0] == app.success[0].value.split("**")[1].split()[0]
+
+
+def test_changing_language_keeps_the_owner_s_answers_for_tomorrow():
+    app = run_app(view="real")
+    app.checkbox(key=f"evening_match_{TOMORROW.date()}_it").check().run()
+    app.checkbox(key=f"rain_{TOMORROW.date()}_it").uncheck().run()
+    app.number_input[0].set_value(25).run()  # good dough left after the service
+    app.sidebar.radio[0].set_value("en").run()
+    assert checked(app, "evening_match", TOMORROW, "en")
+    assert not checked(app, "rain", TOMORROW, "en")
+    assert app.number_input[0].value == 25
 
 
 def test_every_text_exists_in_both_languages():
