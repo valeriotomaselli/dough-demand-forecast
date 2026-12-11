@@ -163,7 +163,7 @@ TEXTS = {
             "yet how much tonight will use: tomorrow's fridge is an estimate."
         ),
         "mode": "Leftover dough…",
-        "mode_bread": "becomes bread for the staff",
+        "mode_bread": "becomes bread/staff food",
         "mode_bin": "is thrown away",
         "mode_help": (
             "Staff bread: half the cost of the dough ball is lost. Thrown away: all of it, "
