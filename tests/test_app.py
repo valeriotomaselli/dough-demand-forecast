@@ -127,6 +127,22 @@ def test_without_the_weather_the_owner_answers(monkeypatch):
     assert not checked(app, "rain", TOMORROW) and not checked(app, "very_cold", TOMORROW)
 
 
+def test_a_failed_weather_read_is_not_kept_for_an_hour(monkeypatch):
+    # 10:00 Open-Meteo is down for a minute; 10:20 it is back and a second visitor comes:
+    # they must see the forecast, not the first visitor's failure kept in the cache
+    def offline():
+        raise OSError("no network")
+
+    monkeypatch.setattr(fetch_weather, "fetch_forecast", offline)
+    first = run_app(view="real")
+    assert first.warning[0].value == TEXTS["it"]["weather_missing"]
+
+    monkeypatch.setattr(fetch_weather, "fetch_forecast", lambda: WEATHER)
+    second = run_app(view="real")
+    assert not second.warning
+    assert checked(second, "rain", TOMORROW) and checked(second, "very_cold", TOMORROW)
+
+
 def test_tomorrow_for_real_before_the_service():
     app = run_app(view="real")
     app.sidebar.radio[1].set_value("before").run()

@@ -226,6 +226,7 @@ def real_view() -> None:
     tomorrow = today + pd.Timedelta(days=1)
     forecast = weather()
     if forecast is None:
+        weather.clear()  # a failed read is not kept for an hour: the next visitor retries
         st.warning(t(lang, "weather_missing"))
 
     columns = dict(zip((today, tomorrow), st.columns(2), strict=True))
