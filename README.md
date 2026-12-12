@@ -128,7 +128,7 @@ Each design decision is recorded in [`docs/decisions/`](docs/decisions/) (15 sho
 
 ## Quality
 
-- **142 automated tests**, many of them from cases worked out by a pizza chef (e.g. 131
+- **143 automated tests**, many of them from cases worked out by a pizza chef (e.g. 131
   good balls wanted, 29 in the fridge → make 102), run on every change by GitHub Actions.
 - The dashboard is tested too, in both languages, with the weather forecast replaced by
   fixed values: the tests never use the network.
