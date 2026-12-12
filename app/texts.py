@@ -85,7 +85,7 @@ TEXTS = {
             "domani sono a 48 ore, ultimo giorno buono)."
         ),
         "fridge_to_bread": (
-            "Panetti di 2 giorni fa non usati stasera: **{n}** → pane per il personale."
+            "Panetti di 2 giorni fa non usati stasera: **{n}** → pane o cibo per il personale."
         ),
         "fridge_to_bin": "Panetti di 2 giorni fa non usati stasera: **{n}** → da buttare.",
         "fridge_now": (
@@ -221,7 +221,9 @@ TEXTS = {
             "After the service there are **{left} good dough balls** left for tomorrow "
             "(made yesterday: tomorrow they are 48 hours old, their last good day)."
         ),
-        "fridge_to_bread": "Dough made 2 days ago and not used tonight: **{n}** → staff bread.",
+        "fridge_to_bread": (
+            "Dough made 2 days ago and not used tonight: **{n}** → bread/staff food."
+        ),
         "fridge_to_bin": "Dough made 2 days ago and not used tonight: **{n}** → thrown away.",
         "fridge_now": (
             "In the fridge now: **{now} dough balls**, {last} of them made 2 days ago "
