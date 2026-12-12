@@ -24,7 +24,7 @@ TEXTS = {
             "quanti ne userai stasera: il frigo per domani è stimato."
         ),
         "mode": "L'impasto avanzato…",
-        "mode_bread": "diventa pane per il personale",
+        "mode_bread": "diventa pane o cibo per il personale",
         "mode_bin": "si butta",
         "mode_help": (
             "Pane per il personale: si perde metà del costo del panetto. "

@@ -20,7 +20,7 @@ pizza chef guesses how many dough balls to make for tomorrow.
 
 - **Too few** and the dough runs out during service: customers are turned away, and the
   margin of every pizza not sold is lost.
-- **Too many** and the leftover dough becomes staff bread, or goes in the bin.
+- **Too many** and the leftover dough becomes bread/staff food, or goes in the bin.
 
 Most pizzerias decide "by eye": the busiest same weekday of the last few weeks plus a
 handful of balls "for emergencies". It works on ordinary days and fails on the days that
@@ -63,7 +63,7 @@ and the safety margin is chosen on the months before it. No real business data i
 
 - **Forecast error: 6.8 pizzas a day** on average, against 12.9 for the chef's
   "busiest same weekday" habit and 10.0 for the average of the last 3 same weekdays.
-- **Dough made after the service** (leftovers become staff bread):
+- **Dough made after the service** (leftovers become bread/staff food):
 
   | Test year | Rule | Traditional method |
   |---|---|---|
@@ -83,7 +83,7 @@ small. The real gain is the evenings: **half the sold-out days, and about a fift
 pizzas missed**. A missing ball costs about 3.08 € (40% of those customers are lost, the
 others order something else, × 7.70 € average margin per pizza, from
 [restaurant-food-cost](https://github.com/valeriotomaselli/restaurant-food-cost)); a
-leftover ball about 0.07 € as staff bread.
+leftover ball about 0.07 € as bread/staff food.
 
 ## How it works
 
