@@ -94,9 +94,11 @@ Streamlit · Plotly · pytest · ruff · `holidays` (calendario italiano) · Ope
       secondo l'uso dell'avanzo (pane: mezzo costo; buttato: costo pieno + lavoro e
       smaltimento opzionali), copertura scelta in simulazione per entrambe (ADR 0011);
       curva della copertura per il cursore; previsioni salvate in CSV (ADR 0012)
-- [ ] **M7 – Dashboard e pubblicazione**: Streamlit (previsione di domani, panetti da fare,
+- [x] **M7 – Dashboard e pubblicazione**: Streamlit (previsione di domani, panetti da fare,
       frigo per età e in scadenza, modalità pane/buttato, cursore "giorni senza impasto
-      accettati in un anno"), README, demo online, post
+      accettati in un anno"), "domani vero" con meteo Open-Meteo, IT/EN; README con
+      screenshot e GIF, demo online (https://dough-demand-forecast.streamlit.app/), post
+      LinkedIn e thread X programmati per il 2026-12-15
 
 ## Note per Claude
 
